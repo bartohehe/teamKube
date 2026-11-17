@@ -1,0 +1,146 @@
+# teamKube
+
+Self-hosted panel for a home Kubernetes cluster, designed as a JRPG party
+screen. Applications are characters with an HP bar, their pods are the squad
+(oddział), a node is the camp (obóz). The first screen must answer within
+seconds: "is everything working, and if not, what and where". Open source,
+single user.
+
+The owner is learning Go: write idiomatic Go and briefly explain non-obvious
+decisions (in comments and in chat).
+
+## Local-only material (never commit)
+
+`PROMPT.md` and `docs/` are git-ignored on purpose. Read them when present:
+
+- `PROMPT.md`: the full brief this file summarises.
+- `docs/design/DESIGN.md`: **binding** visual spec (layout, colours,
+  typography, components, game vocabulary, status effects, messages, a11y).
+- `docs/design/prototype/DruzynaPanel.dc.html` (desktop, all screens) and
+  `DruzynaTelefon.dc.html` (phone): behaviour and text spec, not code to copy.
+  Data in them is invented. If the prototype and DESIGN.md differ, DESIGN.md
+  wins.
+- `docs/IDEAS.md`: ideas outside the agreed scope go here, not into code.
+
+## Cluster
+
+- One node now (Lenovo ThinkCentre M920q, Talos Linux, vanilla Kubernetes,
+  API `api.k8s.home.arpa`, kubeconfig from `talosctl kubeconfig`). The UI must
+  work for 1 to about 6 nodes.
+- Apps: MyMind, LogiQ, GameLogg, a course portal, AdGuard Home.
+- Talos does not install metrics-server by default. Missing
+  `metrics.k8s.io` must degrade to "brak danych" with a one-sentence hint.
+
+## Hard rules
+
+- **Never run a write action against the owner's cluster** (delete pod,
+  rollout restart, delete workloads, patch) without explicit consent in chat.
+  Test actions with the client-go fake clientset or a local kind cluster.
+- No features beyond the brief. No DNS management.
+- Before adding a new component or a new game word, propose it in the spirit
+  of DESIGN.md and ask.
+- Colours, fonts, sizes and spacing come only from `web/src/styles/tokens.css`.
+  Zero raw hex values (or other raw design values) in components.
+- The panel never reads Secrets and has no RBAC access to them. Secret counts
+  are derived from pod specs.
+- Every action is a POST, is audit-logged, and reports its result (also
+  errors) through the message window only. No toasts.
+- After each milestone: stop, show how to run it in PowerShell, what works,
+  what is left, and commit. Never commit `PROMPT.md` or `docs/`.
+
+## Stack
+
+- **Backend:** Go (module `github.com/bartohehe/teamkube`, go 1.25+),
+  `client-go` with `SharedInformerFactory` as the state cache, `net/http`
+  with Go 1.22 routing patterns, Server-Sent Events for live updates,
+  `log/slog` for logs. Out of cluster via `KUBECONFIG`, in cluster via
+  in-cluster config and a ServiceAccount.
+- **Frontend:** React 18, TypeScript, Vite, TanStack Query. No UI libraries,
+  no Tailwind. Fonts are local (`@fontsource/pixelify-sans`,
+  `@fontsource/rubik`). Built into the binary with `go:embed`.
+- **Commands:** `Taskfile.yml` (go-task). Everything must work from
+  PowerShell; do not assume make or bash.
+- **Language:** code, identifiers and comments in English. UI text in Polish.
+
+## Repository layout
+
+```
+cmd/teamkube/        main: config, wiring, HTTP server, graceful shutdown
+internal/config/     env configuration (TEAMKUBE_*), pure FromEnv(getenv)
+internal/server/     routes, handlers, static frontend
+web/                 Vite + React app (own package.json)
+web/embed.go         package web: //go:embed all:dist (must sit next to dist/)
+web/dist/.gitkeep    keeps dist/ in git so Go compiles before a frontend build;
+                     a Vite plugin re-creates it after each build
+web/src/styles/      tokens.css (all design tokens), base, components, layout
+web/src/text/        pl.ts (all UI strings), format.ts (plurals, relative time)
+web/src/lib/         small pure helpers (portrait colour)
+web/src/app/         routing (hash based) and the message channel
+web/src/components/  shared UI pieces
+web/src/screens/     one file per screen
+```
+
+Planned packages (add when the milestone needs them): `internal/cluster`
+(informers, clients, capability discovery), `internal/party` (pure domain
+rules), `internal/actions`, `internal/audit`, `internal/auth`, `deploy/`.
+
+`go.mod` has `ignore ./web/node_modules` (Go 1.25): some npm packages ship
+`.go` files that would otherwise break `go test ./...` and golangci-lint.
+
+## Architecture decisions
+
+- **Domain rules are pure functions with table-driven tests**: grouping pods
+  into characters (`app.kubernetes.io/part-of`, then `instance`, then
+  namespace), HP, level, last promotion, status effects, event translation.
+  `internal/cluster` only feeds them data from listers.
+- **The backend sends structured data, the frontend owns the wording.**
+  Events are translated in Go into typed entries (kind plus parameters, e.g.
+  "promoted, app, version"); Polish sentences are built in `web/src/text`.
+  Action errors are codes plus parameters, phrased by the frontend. This keeps
+  every Polish string in one module.
+- **Portrait colour:** the backend sends a palette index only when the
+  `druzyna/color` annotation names one of the eight portrait colours. The
+  frontend derives the colour from the name otherwise (`lib/portrait.ts`).
+- **Plurals and time** go through `Intl.PluralRules`,
+  `Intl.RelativeTimeFormat` and `Intl.NumberFormat` in `text/format.ts`.
+- **Routing:** hash based (`#/party`, `#/camp`, ...), no router library and
+  no server-side fallback needed.
+- **Message window:** components call `useMessages().say(text)`. An action
+  result blinks until the next navigation, then the window describes the
+  current screen again.
+- **Health:** `/healthz` never touches the cluster; `/readyz` turns ready
+  only after the informer caches have synced.
+
+## Commands (PowerShell)
+
+```powershell
+task            # list tasks
+task dev        # Go on :8080 + Vite on :5173, open http://localhost:5173
+task build      # bin/teamkube.exe with the frontend embedded
+task run        # build and run the single binary on :8080
+task check      # golangci-lint, ESLint, tsc, go test, Vitest (same as CI)
+```
+
+Environment: `TEAMKUBE_ADDR` (default `:8080`), `TEAMKUBE_LOG_LEVEL`
+(`debug|info|warn|error`), `KUBECONFIG`.
+
+## Tests
+
+- Go: grouping, HP, level, effect mapping, event translation, action
+  handlers (fake clientset). Lint with golangci-lint (`.golangci.yml`).
+- Frontend (Vitest): plurals, relative time, portrait colour from name.
+- Accessibility: keyboard focus, Esc closes the confirm dialog and returns
+  focus, bars have `aria-label`.
+
+## Milestones
+
+0. Start: skeleton, CI, tokens, fonts, fixed frame. **Done.**
+1. Party (read only): informers, `/api/snapshot`, `/api/stream` (SSE),
+   character list with HP, effects, addresses, "W drodze". Works against the
+   real cluster through kubeconfig.
+2. Character card: stats, effects, squad, equipment, pod log (follow).
+3. Actions: Wskrześ, Odnów siły, Odpraw (confirm dialog), messages, audit.
+4. First deployment (not earlier): login, RBAC, Dockerfile, manifests, image
+   build on tag in CI.
+5. Camp, Map, Log screens.
+6. Mobile view per `DruzynaTelefon.dc.html`.

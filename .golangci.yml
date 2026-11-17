@@ -1,0 +1,36 @@
+# golangci-lint v2 configuration: https://golangci-lint.run
+version: "2"
+
+linters:
+  # standard = errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+    - bodyclose # HTTP response bodies are closed
+    - errorlint # errors are compared with errors.Is / errors.As
+    - gocritic # common style and correctness slips
+    - gosec # security checks
+    - misspell # English spelling in code and comments
+    - nilerr # returning nil when err != nil
+    - noctx # HTTP requests carry a context
+    - revive # golint successor: naming and doc comments
+    - unconvert # needless type conversions
+    - usestdlibvars # http.MethodGet instead of "GET", etc.
+  settings:
+    misspell:
+      locale: US
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      # Tests may use fixed paths, weak randomness and the like.
+      - path: _test\.go
+        linters: [gosec]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/bartohehe/teamkube

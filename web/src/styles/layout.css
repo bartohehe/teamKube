@@ -1,0 +1,111 @@
+/* The fixed frame from DESIGN.md, "Układ". Only tokens. */
+
+.page {
+  min-height: 100vh;
+  padding: var(--space-page);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-window-gap);
+  /* 16 px checkerboard: a 32 px tile split into four conic quarters. */
+  background: repeating-conic-gradient(var(--color-bg-a) 0 25%, var(--color-bg-b) 0 50%) 0 0 /
+    var(--checker-size) var(--checker-size);
+}
+
+/* Screen window and menu column share one wrapping row: on a narrow
+   viewport the menu column drops below the screen window. */
+.frame {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-window-gap);
+}
+
+.screen {
+  flex: 999 1 var(--main-basis);
+  min-width: 0;
+  padding: var(--pad-window);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xl);
+}
+
+.screen__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-m) var(--space-xl);
+  padding: 0 var(--space-l);
+}
+
+.screen__title {
+  font: var(--type-screen-title);
+}
+
+.screen__summary {
+  font: var(--type-meta);
+  color: var(--color-text-muted);
+}
+
+.aside {
+  flex: 1 1 var(--aside-basis);
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-window-gap);
+}
+
+.menu {
+  padding: var(--pad-menu);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.journey {
+  margin: 0;
+  padding: var(--pad-journey);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-s) var(--space-l);
+}
+
+.journey dt {
+  font: var(--type-label);
+  color: var(--color-text-muted);
+}
+
+.journey dd {
+  margin: 0;
+  font: var(--type-label);
+  text-align: right;
+}
+
+.journey__trouble--some {
+  color: var(--color-danger);
+}
+
+.journey__trouble--none {
+  color: var(--color-ok);
+}
+
+.messages {
+  position: sticky;
+  bottom: var(--sticky-bottom);
+  z-index: 5;
+  padding: var(--pad-messages);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-xl);
+}
+
+.messages__text {
+  flex: 1 1 auto;
+  max-width: 80ch;
+  font: var(--type-message);
+}
+
+.messages__cursor {
+  font: var(--type-command);
+  color: var(--color-cursor);
+}

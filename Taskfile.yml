@@ -1,0 +1,113 @@
+# Task runner for teamKube: https://taskfile.dev
+#
+# Task runs commands through its own built-in shell interpreter, so the same
+# file works from PowerShell, cmd, bash and zsh. Install it with
+#   winget install Task.Task      (Windows)
+#   brew install go-task          (macOS)
+# and run `task` to list everything below.
+version: '3'
+
+vars:
+  BIN: bin/teamkube{{exeExt}}
+
+tasks:
+  default:
+    desc: List available tasks
+    silent: true
+    cmds:
+      - task --list
+
+  # --- Development ----------------------------------------------------------
+
+  dev:
+    desc: Run the backend (:8080) and the Vite dev server (:5173); open http://localhost:5173
+    deps: [api, web:dev] # deps run in parallel; Ctrl+C stops both
+
+  api:
+    desc: Run the Go backend from source
+    cmds:
+      - go run ./cmd/teamkube
+
+  web:dev:
+    desc: Run the Vite dev server with hot reload
+    dir: web
+    deps: [web:install]
+    cmds:
+      - npm run dev
+
+  # --- Build ----------------------------------------------------------------
+
+  build:
+    desc: Build the single binary with the frontend embedded (bin/teamkube)
+    deps: [web:build]
+    cmds:
+      - go build -trimpath -o {{.BIN}} ./cmd/teamkube
+
+  run:
+    desc: Build and run the single binary
+    deps: [build]
+    cmds:
+      - '{{.BIN}}'
+
+  web:install:
+    desc: Install frontend dependencies from the lock file
+    dir: web
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmds:
+      - npm ci
+
+  web:build:
+    desc: Build the frontend into web/dist
+    dir: web
+    deps: [web:install]
+    sources:
+      - index.html
+      - package-lock.json
+      - tsconfig.json
+      - vite.config.ts
+      - src/**/*
+    generates: [dist/index.html]
+    cmds:
+      - npm run build
+
+  # --- Quality --------------------------------------------------------------
+
+  check:
+    desc: Everything CI runs, locally
+    cmds:
+      - task: lint
+      - task: test
+
+  test:
+    desc: Run Go and frontend tests
+    deps: [go:test, web:test]
+
+  lint:
+    desc: Run golangci-lint and the frontend linters
+    deps: [go:lint, web:lint]
+
+  go:test:
+    desc: Run Go tests
+    cmds:
+      - go test ./...
+
+  go:lint:
+    desc: Run golangci-lint (install it with `winget install GolangCI.golangci-lint` or `brew install golangci-lint`)
+    cmds:
+      - golangci-lint run
+
+  web:test:
+    desc: Run Vitest
+    dir: web
+    deps: [web:install]
+    cmds:
+      - npm test
+
+  web:lint:
+    desc: Run ESLint and the TypeScript type check
+    dir: web
+    deps: [web:install]
+    cmds:
+      - npm run lint
+      - npm run typecheck

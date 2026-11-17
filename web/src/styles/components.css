@@ -1,0 +1,91 @@
+/* Shared building blocks from DESIGN.md, "Komponenty". Only tokens. */
+
+/* Window: every panel on the screen. */
+.window {
+  background: var(--color-window);
+  border: var(--border-window) solid var(--color-window-border);
+  border-radius: var(--radius-window);
+  box-shadow: var(--shadow-window);
+}
+
+/* Command: full-width button or link with a ▶ cursor on the left. */
+.cmd {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--pad-command);
+  border: 0;
+  border-radius: var(--radius-command);
+  background: none;
+  color: var(--color-text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cmd::before {
+  content: '▶';
+  position: absolute;
+  left: var(--cursor-offset);
+  top: var(--space-ml);
+  font: var(--type-label);
+  color: var(--color-cursor);
+  visibility: hidden;
+}
+
+.cmd:hover,
+.cmd[aria-current='page'] {
+  background: var(--color-select);
+}
+
+.cmd:hover::before,
+.cmd:focus-visible::before,
+.cmd[aria-current='page']::before {
+  visibility: visible;
+}
+
+.cmd:focus-visible {
+  outline-offset: 0;
+}
+
+.cmd:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.cmd:disabled::before {
+  visibility: hidden;
+}
+
+.cmd__title {
+  display: block;
+  font: var(--type-command);
+}
+
+.cmd__sub {
+  display: block;
+  font: var(--type-meta);
+  color: var(--color-text-muted);
+}
+
+.cmd--danger .cmd__title {
+  color: var(--color-danger);
+}
+
+/* Blinking ▼ in the message window. Disabled for reduced motion. */
+.blink {
+  animation: blink 1s steps(1, end) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blink {
+    animation: none;
+  }
+}

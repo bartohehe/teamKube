@@ -1,0 +1,8 @@
+# Keep LF in the repository and in working copies, so gofmt and the
+# frontend tooling agree on Windows, macOS and Linux.
+* text=auto eol=lf
+
+*.woff  binary
+*.woff2 binary
+*.png   binary
+*.exe   binary

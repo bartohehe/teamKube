@@ -1,0 +1,127 @@
+/*
+ * Design tokens. The single source of colours, fonts, sizes and spacing.
+ *
+ * Values come from docs/design/DESIGN.md. Where DESIGN.md is silent (inner
+ * paddings, small radii) the value is taken from the prototype and marked
+ * "prototype". Components must use these variables, never raw values.
+ */
+:root {
+  /* Colours (DESIGN.md, "Kolory") */
+  --color-bg-a: #2e3880;
+  --color-bg-b: #29337a;
+  --color-window: #17206a;
+  --color-window-border: #eef0ff;
+  --color-window-outline: #6b78d6;
+  --color-select: #26338f;
+  --color-hover: #1f2a7e;
+  --color-well: #0d1450;
+  --color-text: #eef0ff;
+  --color-text-muted: #b9c1ff;
+  --color-text-soft: #d6dbff;
+  --color-cursor: #ffd24a;
+  --color-ok: #9fe8b8;
+  --color-danger: #ff9c92;
+  --color-hp-full: #5be38c;
+  --color-hp-half: #ffd24a;
+  --color-hp-low: #ff6b5e;
+  --color-resource: #6fd3ff;
+  --color-chip-failed: #ff8a7e;
+  --color-chip-pending: #ffd24a;
+  --color-chip-stopped: #b9c1ff;
+  /* Effect text and portrait initials are always the window colour. */
+  --color-on-light: var(--color-window);
+
+  --color-portrait-1: #7cc4ff;
+  --color-portrait-2: #ff7a6e;
+  --color-portrait-3: #6cf0a4;
+  --color-portrait-4: #ffc25c;
+  --color-portrait-5: #c9a6ff;
+  --color-portrait-6: #8fe3e0;
+  --color-portrait-7: #ffa8d8;
+  --color-portrait-8: #9aa6ff;
+  /* The camp (node) shares the last portrait colour. */
+  --color-camp: var(--color-portrait-8);
+
+  --color-backdrop: rgba(10, 14, 50, 0.66);
+  --shadow-portrait: inset 0 -6px 0 rgba(23, 32, 106, 0.25);
+
+  /* Font families (DESIGN.md, "Typografia") */
+  --font-pixel: 'Pixelify Sans', 'Rubik', sans-serif;
+  --font-body: 'Rubik', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* Type scale as `font` shorthands: weight size/line-height family */
+  --type-screen-title: 600 34px/40px var(--font-pixel);
+  --type-hero-name: 600 42px/46px var(--font-pixel);
+  --type-section: 600 24px/30px var(--font-pixel);
+  --type-member-name: 400 25px/30px var(--font-pixel);
+  --type-command: 400 21px/26px var(--font-pixel);
+  --type-label: 400 17px/24px var(--font-pixel);
+  --type-chip: 600 15px/20px var(--font-pixel); /* weight: prototype */
+  --type-message: 400 19px/30px var(--font-body);
+  --type-body: 400 16px/24px var(--font-body);
+  --type-meta: 400 14px/20px var(--font-body);
+  --type-mono: 400 14px/20px var(--font-mono);
+  --type-mono-small: 400 13px/20px var(--font-mono);
+
+  /* Layout (DESIGN.md, "Układ") */
+  --space-window-gap: 28px;
+  --space-page: 32px;
+  --space-page-phone: 16px;
+  --main-basis: 640px;
+  --aside-basis: 280px;
+  --sticky-bottom: 16px;
+  --checker-size: 32px; /* two 16 px fields */
+
+  /* Spacing scale for gaps and paddings inside windows (prototype). */
+  --space-2xs: 2px;
+  --space-xs: 4px;
+  --space-s: 6px;
+  --space-m: 8px;
+  --space-ml: 10px;
+  --space-l: 12px;
+  --space-xl: 16px;
+  --space-2xl: 20px;
+  --space-3xl: 24px;
+
+  /* Window (DESIGN.md, "Komponenty") */
+  --border-window: 3px;
+  --radius-window: 10px;
+  --shadow-window: 0 0 0 3px var(--color-window), 0 0 0 6px var(--color-window-outline);
+  --pad-window: 24px; /* prototype */
+  --pad-menu: 14px 10px; /* prototype */
+  --pad-journey: 16px 20px; /* prototype */
+  --pad-messages: 18px 24px; /* prototype */
+  --cursor-offset: 12px; /* left edge of the ▶ cursor in a command */
+
+  /* Command */
+  --pad-command: 10px 12px 10px 36px;
+  --radius-command: 6px; /* prototype */
+
+  /* Pixel button */
+  --border-control: 2px;
+  --radius-control: 6px; /* prototype */
+  --touch-min: 44px;
+
+  /* Bar */
+  --bar-height: 14px;
+  --radius-bar: 3px; /* prototype */
+
+  /* Status effect chip */
+  --pad-chip: 2px 8px;
+  --radius-chip: 4px;
+
+  /* Portrait sizes */
+  --portrait-list: 64px;
+  --portrait-hero: 112px;
+  --portrait-log: 32px;
+  --portrait-phone: 44px;
+  --radius-portrait: 6px; /* prototype */
+
+  /* Rows and dialogs */
+  --radius-row: 8px; /* prototype */
+  --dialog-width: 540px;
+
+  /* Focus */
+  --focus-ring: 3px solid var(--color-cursor);
+}
