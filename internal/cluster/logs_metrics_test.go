@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -117,5 +118,22 @@ func TestPodLogs(t *testing.T) {
 				t.Errorf("log = %q, %v", b, err)
 			}
 		})
+	}
+}
+
+func TestCacheLookups(t *testing.T) {
+	deploy := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Namespace: "mymind", Name: "web", Labels: map[string]string{party.LabelPartOf: "mymind"}}}
+	other := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Namespace: "mymind", Name: "tool", Labels: map[string]string{party.LabelPartOf: "tool"}}}
+	c, _ := startCluster(t, Options{Client: fake.NewClientset(webPod(), deploy, other)})
+
+	if p, err := c.Pod("mymind", "web-0"); err != nil || p.Name != "web-0" {
+		t.Errorf("Pod() = %v, %v", p, err)
+	}
+	if _, err := c.Pod("mymind", "ghost"); err == nil {
+		t.Error("Pod(ghost) found something")
+	}
+	ws, err := c.Workloads("mymind", "mymind")
+	if err != nil || len(ws) != 1 || ws[0].Name != "web" {
+		t.Errorf("Workloads() = %+v, %v", ws, err)
 	}
 }

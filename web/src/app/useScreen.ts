@@ -50,8 +50,11 @@ export function useRoute(): RouteState {
   }));
 
   useEffect(() => {
-    const onHashChange = () =>
-      setState((prev) => ({ route: parseRoute(window.location.hash), visit: prev.visit + 1 }));
+    const onHashChange = () => {
+      const keep = keepNextVisit;
+      keepNextVisit = false;
+      setState((prev) => ({ route: parseRoute(window.location.hash), visit: keep ? prev.visit : prev.visit + 1 }));
+    };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
@@ -59,7 +62,16 @@ export function useRoute(): RouteState {
   return state;
 }
 
-/** Navigate to a URL fragment, e.g. heroHref(id). */
-export function go(href: string): void {
+/** Set by go(…, { keepMessage }) for the next hashchange. */
+let keepNextVisit = false;
+
+/**
+ * Navigate to a URL fragment, e.g. heroHref(id). With keepMessage the
+ * navigation does not count as the user changing screens, so an action
+ * result stays in the message window (used after Odpraw).
+ */
+export function go(href: string, opts: { keepMessage?: boolean } = {}): void {
+  if (window.location.hash === href) return;
+  keepNextVisit = !!opts.keepMessage;
   window.location.hash = href;
 }

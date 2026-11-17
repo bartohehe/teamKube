@@ -11,6 +11,7 @@ type api struct {
 	log       *slog.Logger
 	snapshots Snapshots
 	logs      LogSource
+	actions   Actions
 	heartbeat time.Duration
 }
 

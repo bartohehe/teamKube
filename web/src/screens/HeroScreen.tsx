@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { podLogURL } from '../api/podLog';
 import type { App, Pod, Snapshot } from '../api/types';
+import { appBusy, podKey, restartingPods, withPanelRestarts } from '../app/actions';
+import { useActionsApi } from '../app/useActions';
 import { go, screenHref } from '../app/useScreen';
 import { Bar, hpPercent, hpTone } from '../components/Bar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EffectChip } from '../components/EffectChip';
 import { LogView } from '../components/LogView';
 import { Portrait } from '../components/Portrait';
 import { cpuStat, memoryStat, type StatView } from '../lib/stats';
-import { formatBytes, formatDeployed, formatSince, pluralForm } from '../text/format';
+import { count, formatBytes, formatDeployed, formatSince, pluralForm } from '../text/format';
 import { nouns, ui } from '../text/pl';
 
 interface HeroScreenProps {
@@ -16,17 +19,29 @@ interface HeroScreenProps {
   now: Date;
 }
 
-/** Karta postaci: stats, effects, squad, equipment and the pod log. */
+/** Which confirmation dialog is open, if any. */
+type Dialog = { kind: 'dismiss' } | { kind: 'orphan'; pod: Pod } | null;
+
+/** Karta postaci: stats, effects, squad, commands, equipment and the pod log. */
 export function HeroScreen({ appId, snapshot, now }: HeroScreenProps) {
-  const app = snapshot?.apps.find((a) => a.id === appId);
+  const actions = useActionsApi();
   const [picked, setPicked] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [sending, setSending] = useState(false);
+
+  const restarting = restartingPods(actions.records);
+  const found = snapshot?.apps.find((a) => a.id === appId);
 
   const back = (
     <button type="button" className="pbtn" onClick={() => go(screenHref('party'))}>
       {ui.hero.back}
     </button>
   );
-  if (!app || !snapshot) return <div className="hero__top">{back}</div>;
+  if (!found || !snapshot) return <div className="hero__top">{back}</div>;
+
+  // Pods replaced from the panel show "Wstaje: restart z panelu".
+  const app = withPanelRestarts(found, restarting);
+  const busy = appBusy(actions.records, app.id);
 
   // The pod whose log is shown: the one the user picked while it still
   // exists, else the first pod with a problem, else the first pod.
@@ -34,6 +49,12 @@ export function HeroScreen({ appId, snapshot, now }: HeroScreenProps) {
     app.pods.find((p) => p.name === picked) ?? app.pods.find((p) => p.effect !== null) ?? app.pods[0];
   const address = app.addresses[0];
   const healthy = app.hp.total > 0 && app.hp.ready === app.hp.total && app.effects.length === 0;
+
+  const revive = (pod: Pod) => {
+    setPicked(pod.name);
+    if (pod.owned) actions.revive(found, pod);
+    else setDialog({ kind: 'orphan', pod });
+  };
 
   return (
     <>
@@ -56,12 +77,76 @@ export function HeroScreen({ appId, snapshot, now }: HeroScreenProps) {
       </div>
 
       <div className="hero__grid">
-        <Squad pods={app.pods} selected={selected?.name} onPick={setPicked} now={now} />
-        <Equipment app={app} />
+        <Squad
+          pods={app.pods}
+          selected={selected?.name}
+          onPick={setPicked}
+          onRevive={revive}
+          isRestarting={(p) => restarting.has(podKey(p))}
+          now={now}
+        />
+        <div className="hero__side">
+          <Commands
+            app={app}
+            busy={busy}
+            onRestart={() => actions.restart(found)}
+            onDismiss={() => setDialog({ kind: 'dismiss' })}
+          />
+          <Equipment app={app} />
+        </div>
       </div>
 
       {selected && <PodLog key={selected.name} pod={selected} />}
+
+      {dialog?.kind === 'dismiss' && (
+        <DismissDialog
+          app={app}
+          busy={sending}
+          onCancel={() => setDialog(null)}
+          onConfirm={(typed) => {
+            setSending(true);
+            void actions.dismiss(found, typed).then(() => {
+              setSending(false);
+              setDialog(null);
+            });
+          }}
+        />
+      )}
+      {dialog?.kind === 'orphan' && (
+        <ConfirmDialog
+          title={ui.actions.orphanTitle(dialog.pod.name)}
+          text={ui.actions.orphanText}
+          confirmLabel={ui.actions.orphanConfirm}
+          confirmSub={ui.actions.orphanConfirmSub(dialog.pod.name)}
+          cancelLabel={ui.actions.orphanKeep}
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            actions.revive(found, dialog.pod);
+            setDialog(null);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function DismissDialog(props: { app: App; busy: boolean; onCancel: () => void; onConfirm: (typed: string) => void }) {
+  const { app, busy, onCancel, onConfirm } = props;
+  const names = app.workloads.map((w) => w.name).join(', ');
+  return (
+    <ConfirmDialog
+      title={ui.actions.dismissTitle(app.name)}
+      text={ui.actions.dismissText(count(app.workloads.length, nouns.resource), names)}
+      requireText={app.namespace}
+      requireLabel={[ui.actions.dismissConfirmLabel, ui.actions.dismissConfirmSuffix]}
+      confirmLabel={ui.actions.dismissConfirm}
+      confirmSub={ui.actions.dismissConfirmSub(names)}
+      cancelLabel={ui.actions.dismissKeep}
+      busy={busy}
+      onCancel={onCancel}
+      // The dialog only enables this once the typed text matches.
+      onConfirm={() => onConfirm(app.namespace)}
+    />
   );
 }
 
@@ -114,10 +199,12 @@ interface SquadProps {
   pods: Pod[];
   selected: string | undefined;
   onPick: (name: string) => void;
+  onRevive: (pod: Pod) => void;
+  isRestarting: (pod: Pod) => boolean;
   now: Date;
 }
 
-function Squad({ pods, selected, onPick, now }: SquadProps) {
+function Squad({ pods, selected, onPick, onRevive, isRestarting, now }: SquadProps) {
   return (
     <section className="hero__section">
       <h2 className="section-title">{ui.hero.squad}</h2>
@@ -129,7 +216,7 @@ function Squad({ pods, selected, onPick, now }: SquadProps) {
           .join(', ');
         const isSelected = p.name === selected;
         return (
-          <div key={p.name} className={isSelected ? 'pod pod--selected' : 'pod'}>
+          <div key={podKey(p)} className={isSelected ? 'pod pod--selected' : 'pod'}>
             <button type="button" className="pod__open" onClick={() => onPick(p.name)} aria-pressed={isSelected}>
               <span className="mono pod__name">{p.name}</span>
               <span className="pod__state">
@@ -137,9 +224,43 @@ function Squad({ pods, selected, onPick, now }: SquadProps) {
                 <span className="pod__meta">{meta}</span>
               </span>
             </button>
+            <button
+              type="button"
+              className="pbtn"
+              onClick={() => onRevive(p)}
+              disabled={isRestarting(p)}
+              aria-label={`${ui.actions.revive}: ${p.name}`}
+            >
+              {ui.actions.revive}
+            </button>
           </div>
         );
       })}
+    </section>
+  );
+}
+
+function Commands(props: { app: App; busy: boolean; onRestart: () => void; onDismiss: () => void }) {
+  const { app, busy, onRestart, onDismiss } = props;
+  const restartable = app.workloads.some((w) => w.kind !== 'CronJob');
+  const address = app.addresses[0];
+  return (
+    <section className="hero__section hero__commands">
+      <h2 className="section-title">{ui.actions.commands}</h2>
+      <button type="button" className="cmd" onClick={onRestart} disabled={busy || !restartable}>
+        <span className="cmd__title">{ui.actions.restart}</span>
+        <span className="cmd__sub">{ui.actions.restartSub}</span>
+      </button>
+      {address && (
+        <a className="cmd" href={address.url}>
+          <span className="cmd__title">{ui.actions.visit(app.name)}</span>
+          <span className="cmd__sub">{ui.actions.visitSub(address.host)}</span>
+        </a>
+      )}
+      <button type="button" className="cmd cmd--danger" onClick={onDismiss} disabled={busy || app.workloads.length === 0}>
+        <span className="cmd__title">{ui.actions.dismiss}</span>
+        <span className="cmd__sub">{ui.actions.dismissSub}</span>
+      </button>
     </section>
   );
 }
@@ -157,9 +278,7 @@ function Equipment({ app }: { app: App }) {
         <dd>
           {app.volumes.length
             ? app.volumes.map((v) => (
-                <span key={v.name}>
-                  {v.bytes > 0 ? `${v.name}, ${formatBytes(v.bytes)}` : v.name}
-                </span>
+                <span key={v.name}>{v.bytes > 0 ? `${v.name}, ${formatBytes(v.bytes)}` : v.name}</span>
               ))
             : ui.hero.none}
         </dd>

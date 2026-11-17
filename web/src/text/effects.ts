@@ -1,7 +1,9 @@
 import type { Effect } from '../api/types';
-import { effectNames } from './pl';
+import { PANEL_RESTART } from '../app/actions';
+import { effectNames, panelRestartReason } from './pl';
 
 /** Chip text, "Efekt: powód", e.g. "Nieprzytomny: CrashLoopBackOff". */
 export function effectText(effect: Effect): string {
-  return `${effectNames[effect.kind]}: ${effect.reason}`;
+  const reason = effect.reason === PANEL_RESTART ? panelRestartReason : effect.reason;
+  return `${effectNames[effect.kind]}: ${reason}`;
 }

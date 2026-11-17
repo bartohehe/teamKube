@@ -27,7 +27,7 @@ const RECONNECT_MS = 3000;
  * Server-Sent Event replaces the cached snapshot with setQueryData. Mount
  * this hook once (in App), so there is a single stream per tab.
  */
-export function useLiveSnapshot(): { snapshot: Snapshot | undefined; status: LiveStatus } {
+export function useLiveSnapshot(onSnapshot?: (s: Snapshot) => void): { snapshot: Snapshot | undefined; status: LiveStatus } {
   const queryClient = useQueryClient();
   const [streamDown, setStreamDown] = useState(false);
 
@@ -48,7 +48,9 @@ export function useLiveSnapshot(): { snapshot: Snapshot | undefined; status: Liv
     const connect = () => {
       source = new EventSource('/api/stream');
       source.addEventListener('snapshot', (e) => {
-        queryClient.setQueryData(snapshotKey, JSON.parse((e as MessageEvent<string>).data) as Snapshot);
+        const snapshot = JSON.parse((e as MessageEvent<string>).data) as Snapshot;
+        queryClient.setQueryData(snapshotKey, snapshot);
+        onSnapshot?.(snapshot);
         setStreamDown(false);
       });
       source.onopen = () => setStreamDown(false);
@@ -69,7 +71,8 @@ export function useLiveSnapshot(): { snapshot: Snapshot | undefined; status: Liv
       clearTimeout(timer);
       source?.close();
     };
-  }, [queryClient]);
+    // onSnapshot must be stable (useCallback), or the stream reconnects.
+  }, [queryClient, onSnapshot]);
 
   const status: LiveStatus = data === undefined ? 'connecting' : streamDown ? 'offline' : 'live';
   return { snapshot: data, status };

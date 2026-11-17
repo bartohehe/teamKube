@@ -37,6 +37,13 @@ export interface Pod {
   since: string;
   trouble: boolean;
   containers: Container[];
+  /** A controller owns the pod and will replace it after Wskrześ. */
+  owned: boolean;
+}
+
+export interface WorkloadRef {
+  kind: 'Deployment' | 'StatefulSet' | 'DaemonSet' | 'CronJob';
+  name: string;
 }
 
 export interface Container {
@@ -86,6 +93,8 @@ export interface App {
   volumes: Volume[];
   /** Number of Secrets referenced by the pod specs; never their contents. */
   secrets: number;
+  /** Controllers restarted by Odnów siły and deleted by Odpraw. */
+  workloads: WorkloadRef[];
 }
 
 export interface Journey {

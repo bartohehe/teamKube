@@ -24,6 +24,8 @@ type Options struct {
 	Snapshots Snapshots
 	// Logs opens pod logs.
 	Logs LogSource
+	// Actions runs Wskrześ, Odnów siły and Odpraw.
+	Actions Actions
 	// Heartbeat is how often an idle stream sends a comment line, so that
 	// proxies do not close it. Zero means 25 seconds.
 	Heartbeat time.Duration
@@ -38,7 +40,7 @@ func New(opts Options) http.Handler {
 	if opts.Heartbeat == 0 {
 		opts.Heartbeat = 25 * time.Second
 	}
-	a := &api{log: opts.Logger, snapshots: opts.Snapshots, logs: opts.Logs, heartbeat: opts.Heartbeat}
+	a := &api{log: opts.Logger, snapshots: opts.Snapshots, logs: opts.Logs, actions: opts.Actions, heartbeat: opts.Heartbeat}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealthz)
@@ -46,6 +48,12 @@ func New(opts Options) http.Handler {
 	mux.HandleFunc("GET /api/snapshot", a.handleSnapshot)
 	mux.HandleFunc("GET /api/stream", a.handleStream)
 	mux.HandleFunc("GET /api/pods/{namespace}/{name}/logs", a.handlePodLogs)
+
+	// Every state-changing endpoint is a POST behind guardWrite.
+	mux.HandleFunc("POST /api/pods/{namespace}/{name}/revive", guardWrite(a.handleRevive))
+	mux.HandleFunc("POST /api/apps/{namespace}/{key}/restart", guardWrite(a.handleRestart))
+	mux.HandleFunc("POST /api/apps/{namespace}/{key}/dismiss", guardWrite(a.handleDismiss))
+
 	mux.HandleFunc("GET /api/", handleAPINotFound)
 	mux.Handle("GET /", staticHandler(opts.Logger, opts.UI))
 

@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
@@ -23,6 +24,8 @@ import (
 	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 	metricsclient "k8s.io/metrics/pkg/client/clientset/versioned"
 
+	"github.com/bartohehe/teamkube/internal/actions"
+	"github.com/bartohehe/teamkube/internal/audit"
 	"github.com/bartohehe/teamkube/internal/cluster"
 	"github.com/bartohehe/teamkube/internal/config"
 	"github.com/bartohehe/teamkube/internal/live"
@@ -86,14 +89,16 @@ func run() error {
 	}
 
 	hub := live.NewHub()
-	logs := &lazyLogs{}
+	lazy := &lazyCluster{}
+	auditLog := audit.New(logger)
+	actionService := actions.New(client, lazy, auditLog, nil)
 	// The cluster connects in the background: the HTTP server starts at
 	// once, answers /healthz, and reports "syncing" until data arrives.
-	go watchCluster(ctx, logger, cluster.Options{Log: logger, Client: client, Dynamic: dyn, PodMetrics: podMetrics}, hub, logs, cfg.TroubleAfter)
+	go watchCluster(ctx, logger, cluster.Options{Log: logger, Client: client, Dynamic: dyn, PodMetrics: podMetrics}, hub, lazy, cfg.TroubleAfter)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           server.New(server.Options{Logger: logger, UI: web.Dist(), Snapshots: hub, Logs: logs}),
+		Handler:           server.New(server.Options{Logger: logger, UI: web.Dist(), Snapshots: hub, Logs: lazy, Actions: actionService}),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout on purpose: live updates and pod logs are
 		// long-lived Server-Sent Events streams.
@@ -128,7 +133,7 @@ func run() error {
 
 // watchCluster discovers the optional APIs (retrying until the API server
 // answers), starts the informers and keeps the hub up to date.
-func watchCluster(ctx context.Context, log *slog.Logger, opts cluster.Options, hub *live.Hub, logs *lazyLogs, troubleAfter time.Duration) {
+func watchCluster(ctx context.Context, log *slog.Logger, opts cluster.Options, hub *live.Hub, lazy *lazyCluster, troubleAfter time.Duration) {
 	caps, err := discoverWithRetry(ctx, log, opts.Client)
 	if err != nil {
 		return // ctx canceled
@@ -142,7 +147,7 @@ func watchCluster(ctx context.Context, log *slog.Logger, opts cluster.Options, h
 		return
 	}
 	c.Start(ctx)
-	logs.cluster.Store(c)
+	lazy.cluster.Store(c)
 
 	build := func() ([]byte, error) {
 		if !c.Synced() {
@@ -176,17 +181,43 @@ func discoverWithRetry(ctx context.Context, log *slog.Logger, client kubernetes.
 	}
 }
 
-// lazyLogs serves pod logs once the cluster exists. The HTTP server starts
-// before discovery finishes, so it cannot get the *cluster.Cluster up front.
-// atomic.Pointer makes the hand-over safe between goroutines.
-type lazyLogs struct {
+// lazyCluster gives the HTTP handlers access to the cluster once it exists.
+// The HTTP server starts before discovery finishes, so it cannot get the
+// *cluster.Cluster up front. atomic.Pointer makes the hand-over safe
+// between goroutines. Until the caches have synced, every call reports
+// "not ready" instead of answering from an incomplete cache.
+type lazyCluster struct {
 	cluster atomic.Pointer[cluster.Cluster]
 }
 
-func (l *lazyLogs) PodLogs(ctx context.Context, namespace, name, container string, previous bool) (io.ReadCloser, error) {
+func (l *lazyCluster) ready() (*cluster.Cluster, bool) {
 	c := l.cluster.Load()
-	if c == nil {
+	return c, c != nil && c.Synced()
+}
+
+// PodLogs implements server.LogSource.
+func (l *lazyCluster) PodLogs(ctx context.Context, namespace, name, container string, previous bool) (io.ReadCloser, error) {
+	c, ok := l.ready()
+	if !ok {
 		return nil, server.ErrNotReady
 	}
 	return c.PodLogs(ctx, namespace, name, container, previous)
+}
+
+// Pod implements actions.Cache.
+func (l *lazyCluster) Pod(namespace, name string) (*corev1.Pod, error) {
+	c, ok := l.ready()
+	if !ok {
+		return nil, actions.ErrNotReady
+	}
+	return c.Pod(namespace, name)
+}
+
+// Workloads implements actions.Cache.
+func (l *lazyCluster) Workloads(namespace, key string) ([]party.Workload, error) {
+	c, ok := l.ready()
+	if !ok {
+		return nil, actions.ErrNotReady
+	}
+	return c.Workloads(namespace, key)
 }

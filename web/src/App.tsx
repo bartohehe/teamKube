@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
 import { useLiveSnapshot } from './api/live';
 import type { Snapshot } from './api/types';
+import { currentRecord } from './app/actions';
 import { idleMessage } from './app/idleMessage';
-import { MessagesContext, type Messages } from './app/messages';
+import { ActionsContext, useActions } from './app/useActions';
 import { useNow } from './app/useNow';
 import { menuScreen, useRoute, type Route, type Screen } from './app/useScreen';
 import { JourneyPanel } from './components/JourneyPanel';
@@ -13,32 +13,24 @@ import { HeroScreen } from './screens/HeroScreen';
 import { LogScreen } from './screens/LogScreen';
 import { MapScreen } from './screens/MapScreen';
 import { PartyScreen } from './screens/PartyScreen';
+import { actionMessage } from './text/actions';
 import { count } from './text/format';
 import { nouns, ui } from './text/pl';
-
-interface ActionMessage {
-  text: string;
-  /** The navigation (see useRoute) during which the result was reported. */
-  visit: number;
-}
 
 /** The fixed frame: screen window, main menu, "W drodze" and messages. */
 export function App() {
   const { route, visit } = useRoute();
-  const { snapshot, status } = useLiveSnapshot();
+  const actions = useActions(visit);
+  const { snapshot, status } = useLiveSnapshot(actions.onSnapshot);
   const now = useNow();
-  const [action, setAction] = useState<ActionMessage | null>(null);
 
-  const say = useCallback((text: string) => setAction({ text, visit }), [visit]);
-  const messages = useMemo<Messages>(() => ({ say }), [say]);
-
-  // An action result stays only until the user changes the screen; after
-  // that the window goes back to describing the current screen.
-  const result = action && action.visit === visit ? action.text : null;
+  // The message window shows the latest action of this navigation (its
+  // result blinks), otherwise it describes the current screen.
+  const record = currentRecord(actions.records, visit);
   const journey = snapshot?.journey;
 
   return (
-    <MessagesContext.Provider value={messages}>
+    <ActionsContext.Provider value={actions}>
       <div className="page">
         <div className="frame">
           <main className="window screen">{renderScreen(route, snapshot, now)}</main>
@@ -52,9 +44,12 @@ export function App() {
             />
           </aside>
         </div>
-        <MessageWindow text={result ?? idleMessage(route, snapshot, status)} isResult={result != null} />
+        <MessageWindow
+          text={record ? actionMessage(record) : idleMessage(route, snapshot, status)}
+          isResult={record != null}
+        />
       </div>
-    </MessagesContext.Provider>
+    </ActionsContext.Provider>
   );
 }
 

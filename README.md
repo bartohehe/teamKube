@@ -7,11 +7,18 @@ seconds: is everything working, and if not, what and where.
 
 The interface is in Polish. Single user, open source.
 
-> **Status:** milestone 2, read only. The party screen lists every
-> application with HP, status effects, level and address, and updates live.
-> Each character card shows CPU and memory (with metrics-server), the
-> squad of pods, equipment (images, volumes, secret count) and a live pod
-> log. The camp, map and log screens are still empty.
+> **Status:** milestone 3. The party screen lists every application with
+> HP, status effects, level and address, and updates live. Each character
+> card shows CPU and memory (with metrics-server), the squad of pods,
+> equipment and a live pod log, and has three commands: Wskrześ (delete a
+> pod so its controller recreates it), Odnów siły (`kubectl rollout
+> restart`) and Odpraw z drużyny (delete the app's workloads after typing
+> the namespace; volumes and secrets stay). The camp, map and log screens
+> are still empty.
+>
+> **There is no login yet** (milestone 4). Until then run the panel only on
+> your own machine. It rejects cross-site requests, but anyone who can reach
+> its port can restart and delete applications.
 
 ## Requirements
 

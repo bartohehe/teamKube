@@ -73,7 +73,10 @@ internal/party/      pure domain rules: grouping, HP, effects, level,
 internal/cluster/    kubeconfig / in-cluster config, API discovery,
                      informers and listers, conversion to party.Input
 internal/live/       Hub (current snapshot + SSE subscribers), debounced Run
-internal/server/     routes, handlers (snapshot, stream, health), static UI
+internal/actions/    Wskrześ, Odnów siły, Odpraw: cache check, API call, audit
+internal/audit/      audit ring (200 newest) + structured log lines
+internal/server/     routes, handlers (snapshot, stream, logs, actions,
+                     health), write guard, static UI
 web/                 Vite + React app (own package.json)
 web/src/api/         snapshot types (mirror party/types.go), live hook,
                      pod log stream hook
@@ -83,13 +86,15 @@ web/dist/.gitkeep    keeps dist/ in git so Go compiles before a frontend build;
 web/src/styles/      tokens.css (all design tokens), base, components, layout
 web/src/text/        pl.ts (all UI strings), format.ts (plurals, relative time)
 web/src/lib/         small pure helpers (portrait colour)
-web/src/app/         routing (hash based) and the message channel
+web/src/app/         routing (hash based), action state (reducer + hook),
+                     idle messages
+web/src/test/        fixtures for tests
 web/src/components/  shared UI pieces
 web/src/screens/     one file per screen
 ```
 
-Planned packages (add when the milestone needs them): `internal/actions`,
-`internal/audit`, `internal/auth`, `deploy/`.
+Planned packages (add when the milestone needs them): `internal/auth`,
+`deploy/`.
 
 `go.mod` has `ignore ./web/node_modules` (since Go 1.25): some npm packages ship
 `.go` files that would otherwise break `go test ./...` and golangci-lint.
@@ -112,9 +117,30 @@ Planned packages (add when the milestone needs them): `internal/actions`,
   `Intl.RelativeTimeFormat` and `Intl.NumberFormat` in `text/format.ts`.
 - **Routing:** hash based (`#/party`, `#/camp`, ...), no router library and
   no server-side fallback needed.
-- **Message window:** components call `useMessages().say(text)`. An action
-  result blinks until the next navigation, then the window describes the
-  current screen again.
+- **Message window:** shows the latest action of the current navigation
+  (`currentRecord`, blinking ▼) or else the idle message for the screen.
+  Navigation started by the panel itself (after Odpraw) uses
+  `go(href, { keepMessage: true })` so the result stays.
+- **Actions (backend):** `POST /api/pods/{ns}/{pod}/revive`
+  `{allowOrphan}`, `POST /api/apps/{ns}/{key}/restart`,
+  `POST /api/apps/{ns}/{key}/dismiss` `{confirm}`. Targets come from the
+  informer cache (same grouping as the snapshot). Revive deletes with a UID
+  precondition and refuses ownerless pods unless `allowOrphan`. Restart is
+  the `kubectl rollout restart` strategic merge patch of
+  `kubectl.kubernetes.io/restartedAt` on Deployments, StatefulSets and
+  DaemonSets. Dismiss checks `confirm == namespace` again and deletes
+  Deployments, StatefulSets, DaemonSets and CronJobs (Background
+  propagation); PVCs, Secrets, ConfigMaps and the namespace stay. Errors are
+  `{error: code, changed: [...]}`. Every call, failed or not, is audited.
+- **Write guard (CSRF):** every POST needs `Content-Type: application/json`
+  and, when the browser sends `Origin`, its host must equal the request
+  Host. Added in milestone 3 because actions exist from then on.
+- **Actions (frontend):** `app/actions.ts` is a pure reducer of action
+  records. A record lists the pods it replaces (`podKey` = name@createdAt,
+  since StatefulSet pods reuse names) and finishes only when the snapshot
+  shows them gone and a replacement ready (revive) or all pods ready
+  (restart). Replaced pods show "Wstaje: restart z panelu". Ownerless pods
+  get a warning dialog first; Odpraw needs the namespace typed.
 - **Health:** `/healthz` never touches the cluster; `/readyz` turns ready
   only after the informer caches have synced.
 - **Live data:** informer events signal `Cluster.Changes()`; `live.Run`
@@ -173,7 +199,8 @@ Environment: `TEAMKUBE_ADDR` (default `:8080`), `TEAMKUBE_LOG_LEVEL`
   handlers (fake clientset). Lint with golangci-lint (`.golangci.yml`).
 - Frontend (Vitest): plurals, relative time, portrait colour from name.
 - Accessibility: keyboard focus, Esc closes the confirm dialog and returns
-  focus, bars have `aria-label`.
+  focus, bars have `aria-label`. Component tests use Testing Library in
+  jsdom (`// @vitest-environment jsdom` per file).
 
 ## Milestones
 
@@ -185,6 +212,8 @@ Environment: `TEAMKUBE_ADDR` (default `:8080`), `TEAMKUBE_LOG_LEVEL`
    **Done.** The "Polecenia" section and "Wskrześ" buttons come with
    milestone 3.
 3. Actions: Wskrześ, Odnów siły, Odpraw (confirm dialog), messages, audit.
+   **Done** (tested with the fake clientset only). Odnów ochronę comes with
+   the map in milestone 5; the audit ring is shown in Dziennik there too.
 4. First deployment (not earlier): login, RBAC, Dockerfile, manifests, image
    build on tag in CI.
 5. Camp, Map, Log screens.

@@ -80,6 +80,9 @@ type App struct {
 	// Secrets counts distinct Secrets referenced by the pod specs. Their
 	// contents are never read.
 	Secrets int `json:"secrets"`
+
+	// Workloads are the controllers Odnów siły restarts and Odpraw deletes.
+	Workloads []WorkloadRef `json:"workloads"`
 }
 
 // Resource is the usage of one resource against limits or requests.
@@ -138,6 +141,9 @@ type Pod struct {
 	Since      time.Time   `json:"since"`
 	Trouble    bool        `json:"trouble"`
 	Containers []Container `json:"containers"`
+	// Owned is true when a controller (ReplicaSet, StatefulSet, Job...) owns
+	// the pod and will create a new one after Wskrześ.
+	Owned bool `json:"owned"`
 }
 
 // Severity decides the color of an effect chip.

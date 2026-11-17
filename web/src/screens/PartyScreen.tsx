@@ -1,4 +1,6 @@
 import type { App, Snapshot } from '../api/types';
+import { restartingPods, withPanelRestarts } from '../app/actions';
+import { useActionsApi } from '../app/useActions';
 import { go, heroHref } from '../app/useScreen';
 import { Bar, hpPercent, hpTone } from '../components/Bar';
 import { EffectChip } from '../components/EffectChip';
@@ -14,8 +16,11 @@ interface PartyScreenProps {
 
 /** Drużyna: every character with HP, status effects and address. */
 export function PartyScreen({ snapshot, now }: PartyScreenProps) {
+  const { records } = useActionsApi();
   if (!snapshot) return <ScreenHead title={ui.screens.party} />;
 
+  // Pods replaced from the panel show "Wstaje: restart z panelu".
+  const restarting = restartingPods(records);
   const trouble = snapshot.apps.reduce((sum, a) => sum + a.trouble, 0);
   const summary =
     trouble > 0
@@ -27,7 +32,7 @@ export function PartyScreen({ snapshot, now }: PartyScreenProps) {
       <ScreenHead title={ui.screens.party} summary={summary} />
       <div className="party">
         {snapshot.apps.map((app) => (
-          <Member key={app.id} app={app} now={now} />
+          <Member key={app.id} app={withPanelRestarts(app, restarting)} now={now} />
         ))}
       </div>
     </>

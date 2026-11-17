@@ -27,6 +27,8 @@ export const nouns = {
   core: { one: 'rdzeń', few: 'rdzenie', many: 'rdzeni', other: 'rdzenia' },
   /** After "z": "z 1 rdzenia", "z 6 rdzeni", "z 0,5 rdzenia". */
   coreGenitive: { one: 'rdzenia', few: 'rdzeni', many: 'rdzeni', other: 'rdzenia' },
+  /** "Usuwa 2 zasoby" */
+  resource: { one: 'zasób', few: 'zasoby', many: 'zasobów', other: 'zasobu' },
   /** "2 pody wymagają uwagi": the verb agrees with the number. */
   podNeedsAttention: {
     one: 'pod wymaga uwagi',
@@ -54,6 +56,9 @@ export const effectNames: Record<EffectKind, string> = {
   noRoom: 'Brak miejsca w obozie',
   resting: 'Odpoczywa',
 };
+
+/** Reason shown for pods restarted from the panel: "Wstaje: restart z panelu". */
+export const panelRestartReason = 'restart z panelu';
 
 export const ui = {
   documentTitle: 'Drużyna',
@@ -96,6 +101,73 @@ export const ui = {
     promoted: (when: string) => `awans ${when}`,
     openCard: (name: string) => `Otwórz kartę ${name}`,
     hpLabel: (ready: number, total: number, podGenitive: string) => `HP: ${ready} z ${total} ${podGenitive} działa`,
+  },
+
+  /** Commands, dialogs and their results (DESIGN.md, "Słownik"). */
+  actions: {
+    commands: 'Polecenia',
+    revive: 'Wskrześ',
+    reviveSub: (pod: string) => `Restartuje pod ${pod}`,
+    restart: 'Odnów siły',
+    restartSub: 'Restartuje wszystkie pody aplikacji, po kolei',
+    visit: (name: string) => `Odwiedź ${name}`,
+    visitSub: (host: string) => `Otwiera ${host}`,
+    dismiss: 'Odpraw z drużyny',
+    dismissSub: 'Usuwa aplikację z klastra. Dane na dyskach zostają',
+
+    dismissTitle: (app: string) => `Odprawić ${app} z drużyny?`,
+    dismissText: (count: string, list: string) =>
+      `Usuwa ${count} (${list}) i wszystkie ich pody. Dyski i dane zostają. Tego nie da się cofnąć.`,
+    dismissConfirmLabel: 'Wpisz',
+    dismissConfirmSuffix: ', żeby potwierdzić',
+    dismissConfirm: 'Odpraw',
+    dismissConfirmSub: (list: string) => `Usuwa ${list}`,
+    dismissKeep: 'Zostaw w drużynie',
+
+    orphanTitle: (pod: string) => `Wskrzesić ${pod}?`,
+    orphanText:
+      'Ten pod nie ma właściciela (Deploymentu, StatefulSetu ani innego kontrolera), więc nikt go nie odtworzy. Po wskrzeszeniu zniknie na stałe.',
+    orphanConfirm: 'Wskrześ mimo to',
+    orphanConfirmSub: (pod: string) => `Usuwa pod ${pod}`,
+    orphanKeep: 'Zostaw',
+
+    // Results in the message window: the same action name from button to result.
+    reviving: (pod: string) => `Wskrzeszam ${pod}. Pod uruchamia się od nowa.`,
+    revived: (pod: string) => `${pod} wskrzeszony.`,
+    revivedHealthy: (app: string) => ` ${app} znów w pełni sił.`,
+    orphanRevived: (pod: string) => `${pod} wskrzeszony i usunięty. Nie miał właściciela, więc nie wróci.`,
+    restarting: (app: string) => `${app} odnawia siły. Wszystkie pody uruchamiają się od nowa, po kolei.`,
+    restarted: (app: string) => `${app} odnowił siły. Wszystkie pody działają.`,
+    dismissing: (app: string) => `Odprawiam ${app}.`,
+    dismissed: (app: string, list: string) => `${app} opuścił drużynę. Usunięto ${list}. Dane na dyskach zostały.`,
+
+    /** "Nie udało się <verb>: <reason>" */
+    failed: (verb: string, reason: string) => `Nie udało się ${verb}: ${reason}`,
+    verb: {
+      revive: (pod: string) => `wskrzesić ${pod}`,
+      restart: (app: string) => `odnowić sił ${app}`,
+      dismiss: (app: string) => `odprawić ${app}`,
+    },
+    partial: {
+      restart: (list: string) => ` Odnowiono już: ${list}.`,
+      dismiss: (list: string) => ` Usunięto już: ${list}.`,
+    },
+    reasons: {
+      forbiddenPod: (ns: string) => `brak uprawnień do usuwania podów w namespace ${ns}. Sprawdź RBAC panelu.`,
+      forbiddenRestart: (ns: string) => `brak uprawnień do zmiany workloadów w namespace ${ns}. Sprawdź RBAC panelu.`,
+      forbiddenDismiss: (ns: string) => `brak uprawnień do usuwania workloadów w namespace ${ns}. Sprawdź RBAC panelu.`,
+      podGone: 'tego poda już nie ma w klastrze.',
+      appGone: 'ta postać nie ma już workloadów w klastrze.',
+      conflict: 'w międzyczasie pod został zastąpiony nowym. Sprawdź oddział jeszcze raz.',
+      noRestartable: 'nie ma Deploymentów, StatefulSetów ani DaemonSetów do restartu.',
+      noWorkloads: 'nie ma workloadów do usunięcia.',
+      confirmMismatch: (ns: string) => `wpisana nazwa nie zgadza się z namespace ${ns}.`,
+      orphan: 'pod nie ma właściciela, a usunięcie nie zostało potwierdzone.',
+      notReady: 'panel wciąż łączy się z klastrem. Spróbuj za chwilę.',
+      badOrigin: 'panel odrzucił żądanie z innej strony (nagłówek Origin). Otwórz panel pod jego własnym adresem.',
+      network: 'brak połączenia z panelem. Sprawdź, czy działa, i spróbuj jeszcze raz.',
+      unavailable: 'API klastra nie odpowiada. Spróbuj za chwilę.',
+    },
   },
 
   hero: {

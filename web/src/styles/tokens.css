@@ -143,6 +143,7 @@
   /* Rows and dialogs */
   --radius-row: 8px; /* prototype */
   --dialog-width: 540px;
+  --type-dialog-title: 600 28px/34px var(--font-pixel); /* prototype */
 
   /* Focus */
   --focus-ring: 3px solid var(--color-cursor);

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
 )
@@ -168,6 +169,7 @@ func buildApp(g *group, in Input, nsAnnotations map[string]string) App {
 	app.CPU = ResourceStat(g.pods, in.Usage, corev1.ResourceCPU)
 	app.Memory = ResourceStat(g.pods, in.Usage, corev1.ResourceMemory)
 	equipment(&app, g, in.Claims)
+	app.Workloads = workloadRefs(g.workloads)
 
 	for host, secure := range g.hosts {
 		scheme := "http://"
@@ -234,6 +236,7 @@ func podView(pod *corev1.Pod, now time.Time, troubleAfter time.Duration) Pod {
 		Since:      since,
 		Trouble:    IsTrouble(effect, since, now, troubleAfter),
 		Containers: PodContainers(pod),
+		Owned:      metav1.GetControllerOfNoCopy(&pod.ObjectMeta) != nil,
 	}
 }
 
