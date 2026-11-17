@@ -96,6 +96,12 @@ web/src/screens/     one file per screen
 Planned packages (add when the milestone needs them): `internal/auth`,
 `deploy/`.
 
+**npm lock file on Windows:** `npm install <pkg>` on Windows drops the
+optional `@emnapi/*` entries Linux needs, and `npm ci` then fails in CI.
+After adding or removing a package, regenerate the lock file from scratch
+(`rm -r node_modules, package-lock.json; npm install` in `web/`) and check
+that `node_modules/@emnapi/core` is in `package-lock.json`.
+
 `go.mod` has `ignore ./web/node_modules` (since Go 1.25): some npm packages ship
 `.go` files that would otherwise break `go test ./...` and golangci-lint.
 
