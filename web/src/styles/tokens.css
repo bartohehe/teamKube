@@ -128,6 +128,18 @@
   --member-column: 300px; /* flex basis of the name and status columns */
   --member-address: 200px; /* address column width */
 
+  /* Character card (prototype) */
+  --hero-who-column: 260px;
+  --hero-stats-column: 320px;
+  --hero-section-column: 340px;
+  --stat-label-width: 84px;
+  --stat-text-width: 150px;
+  --pod-column: 260px;
+  --equipment-label-width: 96px;
+  --border-log: 2px solid var(--color-window-outline);
+  /* Prototype: 220 px. Taller here because a real tail is 500 lines. */
+  --log-max-height: 320px;
+
   /* Rows and dialogs */
   --radius-row: 8px; /* prototype */
   --dialog-width: 540px;

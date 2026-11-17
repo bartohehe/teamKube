@@ -105,3 +105,195 @@
 .hero__name {
   font: var(--type-hero-name);
 }
+
+.hero__who {
+  flex: 1 1 var(--hero-who-column);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.hero__line {
+  color: var(--color-text-soft);
+}
+
+.hero__ns {
+  font: var(--type-meta);
+  color: var(--color-text-muted);
+}
+
+.hero__stats {
+  flex: 1 1 var(--hero-stats-column);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-ml);
+}
+
+.hero__hint {
+  font: var(--type-meta);
+  color: var(--color-text-muted);
+}
+
+.stat {
+  display: grid;
+  grid-template-columns: var(--stat-label-width) minmax(0, 1fr) var(--stat-text-width);
+  align-items: center;
+  gap: var(--space-ml);
+}
+
+.stat__label {
+  font: var(--type-label);
+  color: var(--color-text-muted);
+}
+
+.stat__text {
+  font: var(--type-meta);
+  color: var(--color-text-soft);
+}
+
+.hero__effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-m);
+  min-height: var(--space-3xl);
+}
+
+.hero__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--hero-section-column), 100%), 1fr));
+  gap: var(--space-3xl) var(--space-window-gap);
+  align-items: start;
+}
+
+.hero__section {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.section-title {
+  font: var(--type-section);
+}
+
+.section-hint {
+  font: var(--type-meta);
+  color: var(--color-text-muted);
+}
+
+/* Squad rows */
+
+.pod {
+  border-radius: var(--radius-row);
+}
+
+.pod--selected {
+  background: var(--color-select);
+}
+
+.pod__open {
+  width: 100%;
+  min-height: var(--touch-min);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-ml);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pod__open:hover {
+  background: var(--color-hover);
+}
+
+.pod--selected .pod__open:hover {
+  background: none;
+}
+
+.pod__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s) var(--space-ml);
+}
+
+.pod__meta {
+  font: var(--type-meta);
+  color: var(--color-text-muted);
+}
+
+/* Equipment */
+
+.equipment {
+  margin: 0;
+  display: grid;
+  grid-template-columns: var(--equipment-label-width) minmax(0, 1fr);
+  gap: var(--space-m) var(--space-l);
+}
+
+.equipment dt {
+  font: var(--type-label);
+  color: var(--color-text-muted);
+}
+
+.equipment dd {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.equipment__mono {
+  font: var(--type-mono-small);
+}
+
+/* Pod log */
+
+.hero__pod-name {
+  font: var(--type-mono-small);
+  color: var(--color-text-muted);
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-m);
+}
+
+.log-title {
+  font: var(--type-label);
+  color: var(--color-text-muted);
+}
+
+.log {
+  margin: 0;
+  max-height: var(--log-max-height);
+  overflow: auto;
+  padding: var(--space-l) var(--space-xl);
+  border: var(--border-log);
+  border-radius: var(--radius-control);
+  background: var(--color-well);
+  color: var(--color-text-soft);
+  font: var(--type-mono-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.log__time {
+  color: var(--color-text-muted);
+}
+
+.log__line--error {
+  color: var(--color-danger);
+}
+
+.log__note {
+  color: var(--color-text-muted);
+  font-style: italic;
+}

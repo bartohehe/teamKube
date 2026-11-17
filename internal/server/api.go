@@ -10,6 +10,7 @@ import (
 type api struct {
 	log       *slog.Logger
 	snapshots Snapshots
+	logs      LogSource
 	heartbeat time.Duration
 }
 
@@ -63,19 +64,8 @@ func (a *api) handleSnapshot(w http.ResponseWriter, _ *http.Request) {
 // SSE is plain HTTP: one long response the server keeps writing to. The
 // browser's EventSource reconnects on its own after a network error.
 func (a *api) handleStream(w http.ResponseWriter, r *http.Request) {
-	// ResponseController (Go 1.20) reaches Flush through middleware
-	// wrappers, where a type assertion to http.Flusher would fail.
-	rc := http.NewResponseController(w)
-
-	h := w.Header()
-	h.Set("Content-Type", "text/event-stream")
-	h.Set("Cache-Control", "no-store")
-	h.Set("Connection", "keep-alive")
-	// Tells nginx-style reverse proxies not to buffer the stream.
-	h.Set("X-Accel-Buffering", "no")
-	w.WriteHeader(http.StatusOK)
-	if err := rc.Flush(); err != nil {
-		a.log.Warn("stream cannot flush", "err", err)
+	sse, ok := startSSE(w, a)
+	if !ok {
 		return
 	}
 
@@ -91,20 +81,10 @@ func (a *api) handleStream(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case snap := <-updates:
-			// json.Marshal output has no newlines, so one data line is enough.
-			_, err = w.Write([]byte("event: snapshot\ndata: "))
-			if err == nil {
-				_, err = w.Write(snap)
-			}
-			if err == nil {
-				_, err = w.Write([]byte("\n\n"))
-			}
+			// The snapshot is already JSON, so it goes out as is.
+			err = sse.raw("event: snapshot\ndata: ", snap, true)
 		case <-heartbeat.C:
-			// Lines starting with ':' are comments; EventSource ignores them.
-			_, err = w.Write([]byte(": ping\n\n"))
-		}
-		if err == nil {
-			err = rc.Flush()
+			err = sse.comment("ping")
 		}
 		if err != nil {
 			return // the client went away

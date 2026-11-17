@@ -74,9 +74,48 @@ export function formatDuration(ms: number): string {
   return units.day.format(Math.floor(ms / DAY));
 }
 
-/** How long a state has lasted: "od 12 min". */
+/**
+ * How long a state has lasted: "od 12 min", "od 6 dni". "od" takes the
+ * genitive, which differs from the plain form only for one day: "od 1 dnia".
+ */
 export function formatSince(then: Date, now: Date): string {
-  return `${timeWords.since} ${formatDuration(Math.max(0, now.getTime() - then.getTime()))}`;
+  const ms = Math.max(0, now.getTime() - then.getTime());
+  if (ms >= DAY && ms < 2 * DAY) return `${timeWords.since} ${timeWords.oneDayGenitive}`;
+  return `${timeWords.since} ${formatDuration(ms)}`;
+}
+
+const clockSeconds = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/** Log line time: "21:52:04". */
+export function formatClock(d: Date): string {
+  return clockSeconds.format(d);
+}
+
+const decimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+const oneDecimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+
+/** CPU cores from millicores: 90 -> "0,09", 1500 -> "1,5". */
+export function formatCores(milli: number): string {
+  return decimal.format(milli / 1000);
+}
+
+const MiB = 1024 ** 2;
+const GiB = 1024 ** 3;
+
+/** The unit for a byte value: MiB below 1 GiB, GiB above. */
+export function byteUnit(bytes: number): 'MiB' | 'GiB' {
+  return bytes >= GiB ? 'GiB' : 'MiB';
+}
+
+/** Bytes in the given unit, without the unit: "226", "1,5". */
+export function formatInUnit(bytes: number, unit: 'MiB' | 'GiB'): string {
+  return unit === 'GiB' ? oneDecimal.format(bytes / GiB) : String(Math.round(bytes / MiB));
+}
+
+/** Bytes with a binary unit: "512 MiB", "20 GiB", "1,5 GiB". */
+export function formatBytes(bytes: number): string {
+  const unit = byteUnit(bytes);
+  return `${formatInUnit(bytes, unit)} ${unit}`;
 }
 
 /** Uptime with two units: "6 dni 14 godz.", "3 godz. 5 min", "12 min". */

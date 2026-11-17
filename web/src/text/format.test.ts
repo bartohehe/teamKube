@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { count, formatAgo, formatDeployed, formatDuration, formatSince, formatUptime, pluralForm } from './format';
+import {
+  byteUnit,
+  count,
+  formatAgo,
+  formatBytes,
+  formatClock,
+  formatCores,
+  formatDeployed,
+  formatDuration,
+  formatInUnit,
+  formatSince,
+  formatUptime,
+  pluralForm,
+} from './format';
 import { nouns } from './pl';
 
 // Dates are built from local components, so the tests pass in any time zone.
@@ -81,8 +94,14 @@ describe('formatDuration and formatSince', () => {
     expect(formatDuration(ms)).toBe(want);
   });
 
-  it('prefixes "od"', () => {
-    expect(formatSince(minutes(12), now)).toBe('od 12 min');
+  it.each([
+    [12 * MIN, 'od 12 min'],
+    [3 * HOUR, 'od 3 godz.'],
+    [DAY + 5 * HOUR, 'od 1 dnia'],
+    [2 * DAY, 'od 2 dni'],
+    [6 * DAY, 'od 6 dni'],
+  ])('since %i ms -> %s', (ms, want) => {
+    expect(formatSince(new Date(now.getTime() - ms), now)).toBe(want);
   });
 });
 
@@ -94,5 +113,44 @@ describe('formatUptime', () => {
     [12 * MIN, '12 min'],
   ])('%i ms -> %s', (ms, want) => {
     expect(formatUptime(ms)).toBe(want);
+  });
+});
+
+describe('formatCores', () => {
+  it.each([
+    [90, '0,09'],
+    [500, '0,5'],
+    [1000, '1'],
+    [1500, '1,5'],
+    [0, '0'],
+    [3, '0'],
+  ])('%i m -> %s', (milli, want) => {
+    expect(formatCores(milli)).toBe(want);
+  });
+});
+
+describe('formatBytes', () => {
+  const MiB = 1024 ** 2;
+  const GiB = 1024 ** 3;
+  it.each([
+    [226 * MiB, '226 MiB'],
+    [512 * MiB, '512 MiB'],
+    [20 * GiB, '20 GiB'],
+    [1.5 * GiB, '1,5 GiB'],
+    [0, '0 MiB'],
+  ])('%i -> %s', (bytes, want) => {
+    expect(formatBytes(bytes)).toBe(want);
+  });
+
+  it('formats in a fixed unit', () => {
+    expect(formatInUnit(226 * MiB, 'MiB')).toBe('226');
+    expect(formatInUnit(512 * MiB, 'GiB')).toBe('0,5');
+    expect(byteUnit(GiB)).toBe('GiB');
+  });
+});
+
+describe('formatClock', () => {
+  it('shows seconds', () => {
+    expect(formatClock(new Date(2026, 10, 17, 21, 52, 4))).toBe('21:52:04');
   });
 });

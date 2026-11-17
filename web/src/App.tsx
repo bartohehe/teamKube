@@ -63,7 +63,8 @@ function renderScreen(route: Route, snapshot: Snapshot | undefined, now: Date) {
     case 'party':
       return <PartyScreen snapshot={snapshot} now={now} />;
     case 'hero':
-      return <HeroScreen appId={route.appId} snapshot={snapshot} />;
+      // key: a different character starts with fresh local state.
+      return <HeroScreen key={route.appId} appId={route.appId} snapshot={snapshot} now={now} />;
     case 'camp':
       return <CampScreen />;
     case 'map':

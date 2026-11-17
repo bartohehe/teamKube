@@ -7,16 +7,21 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/klog/v2"
+	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
+	metricsclient "k8s.io/metrics/pkg/client/clientset/versioned"
 
 	"github.com/bartohehe/teamkube/internal/cluster"
 	"github.com/bartohehe/teamkube/internal/config"
@@ -72,14 +77,23 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	metrics, err := metricsclient.NewForConfig(restCfg)
+	if err != nil {
+		return fmt.Errorf("metrics client: %w", err)
+	}
+	podMetrics := func(ctx context.Context) (*metricsv1beta1.PodMetricsList, error) {
+		return metrics.MetricsV1beta1().PodMetricses("").List(ctx, metav1.ListOptions{})
+	}
+
 	hub := live.NewHub()
+	logs := &lazyLogs{}
 	// The cluster connects in the background: the HTTP server starts at
 	// once, answers /healthz, and reports "syncing" until data arrives.
-	go watchCluster(ctx, logger, client, dyn, hub, cfg.TroubleAfter)
+	go watchCluster(ctx, logger, cluster.Options{Log: logger, Client: client, Dynamic: dyn, PodMetrics: podMetrics}, hub, logs, cfg.TroubleAfter)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           server.New(server.Options{Logger: logger, UI: web.Dist(), Snapshots: hub}),
+		Handler:           server.New(server.Options{Logger: logger, UI: web.Dist(), Snapshots: hub, Logs: logs}),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout on purpose: live updates and pod logs are
 		// long-lived Server-Sent Events streams.
@@ -114,19 +128,21 @@ func run() error {
 
 // watchCluster discovers the optional APIs (retrying until the API server
 // answers), starts the informers and keeps the hub up to date.
-func watchCluster(ctx context.Context, log *slog.Logger, client kubernetes.Interface, dyn dynamic.Interface, hub *live.Hub, troubleAfter time.Duration) {
-	caps, err := discoverWithRetry(ctx, log, client)
+func watchCluster(ctx context.Context, log *slog.Logger, opts cluster.Options, hub *live.Hub, logs *lazyLogs, troubleAfter time.Duration) {
+	caps, err := discoverWithRetry(ctx, log, opts.Client)
 	if err != nil {
 		return // ctx canceled
 	}
 	log.Info("optional apis", "metrics", caps.Metrics, "gatewayApi", caps.GatewayAPI, "certManager", caps.CertManager)
 
-	c, err := cluster.New(log, client, dyn, caps)
+	opts.Capabilities = caps
+	c, err := cluster.New(opts)
 	if err != nil {
 		log.Error("cluster setup", "err", err)
 		return
 	}
 	c.Start(ctx)
+	logs.cluster.Store(c)
 
 	build := func() ([]byte, error) {
 		if !c.Synced() {
@@ -158,4 +174,19 @@ func discoverWithRetry(ctx context.Context, log *slog.Logger, client kubernetes.
 		}
 		wait = min(wait*2, 30*time.Second)
 	}
+}
+
+// lazyLogs serves pod logs once the cluster exists. The HTTP server starts
+// before discovery finishes, so it cannot get the *cluster.Cluster up front.
+// atomic.Pointer makes the hand-over safe between goroutines.
+type lazyLogs struct {
+	cluster atomic.Pointer[cluster.Cluster]
+}
+
+func (l *lazyLogs) PodLogs(ctx context.Context, namespace, name, container string, previous bool) (io.ReadCloser, error) {
+	c := l.cluster.Load()
+	if c == nil {
+		return nil, server.ErrNotReady
+	}
+	return c.PodLogs(ctx, namespace, name, container, previous)
 }

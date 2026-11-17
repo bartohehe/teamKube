@@ -75,7 +75,8 @@ internal/cluster/    kubeconfig / in-cluster config, API discovery,
 internal/live/       Hub (current snapshot + SSE subscribers), debounced Run
 internal/server/     routes, handlers (snapshot, stream, health), static UI
 web/                 Vite + React app (own package.json)
-web/src/api/         snapshot types (mirror party/types.go), live hook
+web/src/api/         snapshot types (mirror party/types.go), live hook,
+                     pod log stream hook
 web/embed.go         package web: //go:embed all:dist (must sit next to dist/)
 web/dist/.gitkeep    keeps dist/ in git so Go compiles before a frontend build;
                      a Vite plugin re-creates it after each build
@@ -136,6 +137,21 @@ Planned packages (add when the milestone needs them): `internal/actions`,
 - **Main workload** (level): the one named like the group key, else the
   first Deployment alphabetically, then StatefulSet, DaemonSet, CronJob.
   Main container: `kubectl.kubernetes.io/default-container`, else the first.
+- **Metrics:** metrics.k8s.io has no watch, so `Cluster` polls PodMetrics
+  every 15 s and signals a change when usage differs. On a failed poll the
+  usage is cleared ("brak danych") rather than left stale. CPU and memory of
+  a character are summed over running pods against limits, else requests
+  (only when every container has one), else shown without a bar.
+- **Equipment:** images from workload templates and pods; PVCs mounted by
+  pod specs plus StatefulSet claims `<template>-<sts>-<n>`; the secret count
+  comes from envFrom, secretKeyRef and (projected) volumes in the specs.
+- **Pod log:** `GET /api/pods/{ns}/{pod}/logs?container=&previous=true` is
+  SSE with events `start`, `line` (`{time,text}`), `end` and `failure`
+  (`{error: code}`; not `error`, which EventSource uses itself). Tail 500,
+  follow unless previous. The pod must exist in the informer cache. For a
+  container whose previous run failed, the card shows that run's log too.
+  The frontend batches lines every 50 ms (setTimeout, so it also works in a
+  background tab) and keeps the last 1000.
 
 ## Commands (PowerShell)
 
@@ -164,9 +180,10 @@ Environment: `TEAMKUBE_ADDR` (default `:8080`), `TEAMKUBE_LOG_LEVEL`
 0. Start: skeleton, CI, tokens, fonts, fixed frame. **Done.**
 1. Party (read only): informers, `/api/snapshot`, `/api/stream` (SSE),
    character list with HP, effects, addresses, "W drodze". Works against the
-   real cluster through kubeconfig. **Done** (verified with the fake
-   clientset; first run against the real cluster still to confirm).
+   real cluster through kubeconfig. **Done**, confirmed on the real cluster.
 2. Character card: stats, effects, squad, equipment, pod log (follow).
+   **Done.** The "Polecenia" section and "Wskrześ" buttons come with
+   milestone 3.
 3. Actions: Wskrześ, Odnów siły, Odpraw (confirm dialog), messages, audit.
 4. First deployment (not earlier): login, RBAC, Dockerfile, manifests, image
    build on tag in CI.

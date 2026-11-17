@@ -7,9 +7,11 @@ seconds: is everything working, and if not, what and where.
 
 The interface is in Polish. Single user, open source.
 
-> **Status:** milestone 1, read only. The party screen lists every
+> **Status:** milestone 2, read only. The party screen lists every
 > application with HP, status effects, level and address, and updates live.
-> The camp, map and log screens are still empty.
+> Each character card shows CPU and memory (with metrics-server), the
+> squad of pods, equipment (images, volumes, secret count) and a live pod
+> log. The camp, map and log screens are still empty.
 
 ## Requirements
 

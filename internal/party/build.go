@@ -165,6 +165,10 @@ func buildApp(g *group, in Input, nsAnnotations map[string]string) App {
 	}
 	app.Effects = distinctEffects(app.Effects)
 
+	app.CPU = ResourceStat(g.pods, in.Usage, corev1.ResourceCPU)
+	app.Memory = ResourceStat(g.pods, in.Usage, corev1.ResourceMemory)
+	equipment(&app, g, in.Claims)
+
 	for host, secure := range g.hosts {
 		scheme := "http://"
 		if secure {
@@ -220,15 +224,16 @@ func podView(pod *corev1.Pod, now time.Time, troubleAfter time.Duration) Pod {
 		restarts += cs.RestartCount
 	}
 	return Pod{
-		Name:      pod.Name,
-		Namespace: pod.Namespace,
-		Node:      pod.Spec.NodeName,
-		Ready:     PodReady(pod),
-		Restarts:  restarts,
-		CreatedAt: pod.CreationTimestamp.Time,
-		Effect:    effect,
-		Since:     since,
-		Trouble:   IsTrouble(effect, since, now, troubleAfter),
+		Name:       pod.Name,
+		Namespace:  pod.Namespace,
+		Node:       pod.Spec.NodeName,
+		Ready:      PodReady(pod),
+		Restarts:   restarts,
+		CreatedAt:  pod.CreationTimestamp.Time,
+		Effect:     effect,
+		Since:      since,
+		Trouble:    IsTrouble(effect, since, now, troubleAfter),
+		Containers: PodContainers(pod),
 	}
 }
 

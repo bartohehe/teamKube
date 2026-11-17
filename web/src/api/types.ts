@@ -36,6 +36,26 @@ export interface Pod {
   /** When the pod entered its current state (RFC 3339). */
   since: string;
   trouble: boolean;
+  containers: Container[];
+}
+
+export interface Container {
+  name: string;
+  /** The previous run failed: its log (previous=true) explains the crash. */
+  crashed: boolean;
+}
+
+/** Usage against limits or requests: CPU in millicores, memory in bytes. */
+export interface Resource {
+  usage: number;
+  /** Sum of limits or requests; 0 when not set on every container. */
+  of: number;
+  basis: 'limit' | 'request' | '';
+}
+
+export interface Volume {
+  name: string;
+  bytes: number;
 }
 
 export interface Address {
@@ -59,6 +79,13 @@ export interface App {
   trouble: number;
   addresses: Address[];
   pods: Pod[];
+  /** Null means no data: no metrics-server, or no sample yet. */
+  cpu: Resource | null;
+  memory: Resource | null;
+  images: string[];
+  volumes: Volume[];
+  /** Number of Secrets referenced by the pod specs; never their contents. */
+  secrets: number;
 }
 
 export interface Journey {

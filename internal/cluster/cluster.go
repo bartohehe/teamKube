@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	corelisters "k8s.io/client-go/listers/core/v1"
 	networkinglisters "k8s.io/client-go/listers/networking/v1"
 	"k8s.io/client-go/tools/cache"
+	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 
 	"github.com/bartohehe/teamkube/internal/party"
 )
@@ -36,14 +38,21 @@ var (
 // copy of every object (the cache). Listers read from that cache, so
 // building a snapshot never calls the API server.
 type Cluster struct {
-	log  *slog.Logger
-	caps party.Capabilities
+	log        *slog.Logger
+	caps       party.Capabilities
+	client     kubernetes.Interface
+	podMetrics PodMetricsFunc
 
 	factory    informers.SharedInformerFactory
 	dynFactory dynamicinformer.DynamicSharedInformerFactory // nil without Gateway API
 
 	synced  atomic.Bool
 	changes chan struct{}
+
+	// usage is replaced as a whole by the metrics poller, never modified
+	// in place, so readers may keep the map after unlocking.
+	usageMu sync.RWMutex
+	usage   map[string]party.Usage
 
 	namespaces  corelisters.NamespaceLister
 	nodes       corelisters.NodeLister
@@ -56,15 +65,41 @@ type Cluster struct {
 	revisions   appslisters.ControllerRevisionLister
 	cronJobs    batchlisters.CronJobLister
 	ingresses   networkinglisters.IngressLister
+	claims      corelisters.PersistentVolumeClaimLister
 	httpRoutes  cache.GenericLister
 	gateways    cache.GenericLister
 }
 
+// PodMetricsFunc lists pod usage from metrics.k8s.io. The metrics API has
+// no watch, so the cluster polls it.
+type PodMetricsFunc func(ctx context.Context) (*metricsv1beta1.PodMetricsList, error)
+
+// MetricsInterval is how often pod metrics are polled. metrics-server
+// itself scrapes the kubelets about every 15 seconds.
+const MetricsInterval = 15 * time.Second
+
+// Options configures New.
+type Options struct {
+	Log    *slog.Logger
+	Client kubernetes.Interface
+	// Dynamic reads Gateway API objects; may be nil without Gateway API.
+	Dynamic dynamic.Interface
+	// PodMetrics is used when Capabilities.Metrics is true.
+	PodMetrics   PodMetricsFunc
+	Capabilities party.Capabilities
+}
+
 // New registers the informers. Nothing talks to the API server until Start.
-func New(log *slog.Logger, client kubernetes.Interface, dyn dynamic.Interface, caps party.Capabilities) (*Cluster, error) {
+func New(opts Options) (*Cluster, error) {
+	client, dyn, caps := opts.Client, opts.Dynamic, opts.Capabilities
+	if opts.PodMetrics == nil {
+		caps.Metrics = false
+	}
 	c := &Cluster{
-		log:  log,
-		caps: caps,
+		log:        opts.Log,
+		caps:       caps,
+		client:     client,
+		podMetrics: opts.PodMetrics,
 		// Buffer of one: many events in a row collapse into one pending
 		// "something changed" signal.
 		changes: make(chan struct{}, 1),
@@ -84,6 +119,7 @@ func New(log *slog.Logger, client kubernetes.Interface, dyn dynamic.Interface, c
 	c.revisions = f.Apps().V1().ControllerRevisions().Lister()
 	c.cronJobs = f.Batch().V1().CronJobs().Lister()
 	c.ingresses = f.Networking().V1().Ingresses().Lister()
+	c.claims = f.Core().V1().PersistentVolumeClaims().Lister()
 
 	shared := []cache.SharedIndexInformer{
 		f.Core().V1().Namespaces().Informer(),
@@ -97,6 +133,7 @@ func New(log *slog.Logger, client kubernetes.Interface, dyn dynamic.Interface, c
 		f.Apps().V1().ControllerRevisions().Informer(),
 		f.Batch().V1().CronJobs().Informer(),
 		f.Networking().V1().Ingresses().Informer(),
+		f.Core().V1().PersistentVolumeClaims().Informer(),
 	}
 
 	if caps.GatewayAPI && dyn != nil {
@@ -126,6 +163,9 @@ func (c *Cluster) Start(ctx context.Context) {
 	c.factory.Start(ctx.Done())
 	if c.dynFactory != nil {
 		c.dynFactory.Start(ctx.Done())
+	}
+	if c.caps.Metrics {
+		go c.pollMetrics(ctx)
 	}
 
 	go func() {
@@ -220,6 +260,18 @@ func (c *Cluster) Input(now time.Time, troubleAfter time.Duration) (party.Input,
 		return in, err
 	}
 	in.Routes = ingressRoutes(ingresses)
+
+	if in.Claims, err = c.claims.List(all); err != nil {
+		return in, err
+	}
+	if c.caps.Metrics {
+		c.usageMu.RLock()
+		in.Usage = c.usage
+		c.usageMu.RUnlock()
+		if in.Usage == nil {
+			in.Usage = map[string]party.Usage{}
+		}
+	}
 
 	if c.httpRoutes != nil {
 		routes, err := c.httpRoutes.List(all)

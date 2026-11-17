@@ -12,6 +12,7 @@ const pod = (name: string, effect: Effect | null = null, trouble = false): Pod =
   effect,
   since: '2026-11-17T10:00:00Z',
   trouble,
+  containers: [{ name: 'app', crashed: false }],
 });
 
 const app = (name: string, pods: Pod[]): App => ({
@@ -28,6 +29,11 @@ const app = (name: string, pods: Pod[]): App => ({
   trouble: pods.filter((p) => p.trouble).length,
   addresses: [],
   pods,
+  cpu: null,
+  memory: null,
+  images: [],
+  volumes: [],
+  secrets: 0,
 });
 
 const snapshot = (apps: App[], system: Pod[] = []): Snapshot => ({

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 )
@@ -226,4 +227,58 @@ func TestBuild(t *testing.T) {
 			t.Errorf("JSON = %s\nwant   %s", b, want)
 		}
 	})
+}
+
+func TestBuildEquipmentAndResources(t *testing.T) {
+	lbl := map[string]string{"app": "db"}
+	sts := workload(KindStatefulSet, "mymind", "mymind-db", "db", lbl, "postgres:16-alpine")
+	sts.ClaimTemplates = []string{"data"}
+	sts.Template.Spec.Containers[0].EnvFrom = []corev1.EnvFromSource{{SecretRef: &corev1.SecretEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "db-auth"}}}}
+	sts.Template.Spec.Containers[0].Resources.Limits = corev1.ResourceList{
+		corev1.ResourceCPU:    resource.MustParse("500m"),
+		corev1.ResourceMemory: resource.MustParse("512Mi"),
+	}
+
+	p := pod("mymind", "mymind-db-0", lbl, corev1.PodRunning, true, "postgres:16-alpine")
+	p.Spec = sts.Template.Spec
+	p.Spec.Volumes = []corev1.Volume{{Name: "data", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "data-mymind-db-0"}}}}
+
+	claim := func(name, size string) *corev1.PersistentVolumeClaim {
+		return &corev1.PersistentVolumeClaim{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "mymind", Name: name},
+			Status:     corev1.PersistentVolumeClaimStatus{Capacity: corev1.ResourceList{corev1.ResourceStorage: resource.MustParse(size)}},
+		}
+	}
+
+	snap := Build(Input{
+		Now:       now,
+		Pods:      []*corev1.Pod{p},
+		Workloads: []Workload{sts},
+		Claims:    []*corev1.PersistentVolumeClaim{claim("data-mymind-db-0", "20Gi"), claim("data-mymind-db-1", "20Gi"), claim("unrelated", "1Gi")},
+		Usage:     map[string]Usage{"mymind/mymind-db-0": {CPUMilli: 90, MemoryBytes: 226 << 20}},
+	})
+	if len(snap.Apps) != 1 {
+		t.Fatalf("apps = %+v", snap.Apps)
+	}
+	a := snap.Apps[0]
+
+	if want := []string{"postgres:16-alpine"}; !reflect.DeepEqual(a.Images, want) {
+		t.Errorf("Images = %v, want %v", a.Images, want)
+	}
+	if a.Secrets != 1 {
+		t.Errorf("Secrets = %d, want 1", a.Secrets)
+	}
+	wantVolumes := []Volume{{Name: "data-mymind-db-0", Bytes: 20 << 30}, {Name: "data-mymind-db-1", Bytes: 20 << 30}}
+	if !reflect.DeepEqual(a.Volumes, wantVolumes) {
+		t.Errorf("Volumes = %+v, want %+v", a.Volumes, wantVolumes)
+	}
+	if want := (&Resource{Usage: 90, Of: 500, Basis: BasisLimit}); !reflect.DeepEqual(a.CPU, want) {
+		t.Errorf("CPU = %+v, want %+v", a.CPU, want)
+	}
+	if want := (&Resource{Usage: 226 << 20, Of: 512 << 20, Basis: BasisLimit}); !reflect.DeepEqual(a.Memory, want) {
+		t.Errorf("Memory = %+v, want %+v", a.Memory, want)
+	}
+	if c := a.Pods[0].Containers; len(c) != 1 || c[0].Name != "app" {
+		t.Errorf("Containers = %+v", c)
+	}
 }

@@ -28,6 +28,10 @@ func workloads(deps []*appsv1.Deployment, sts []*appsv1.StatefulSet, ds []*appsv
 	}
 	for _, s := range sts {
 		add(party.KindStatefulSet, &s.ObjectMeta, &s.Spec.Template)
+		for _, tpl := range s.Spec.VolumeClaimTemplates {
+			last := &out[len(out)-1]
+			last.ClaimTemplates = append(last.ClaimTemplates, tpl.Name)
+		}
 	}
 	for _, d := range ds {
 		add(party.KindDaemonSet, &d.ObjectMeta, &d.Spec.Template)

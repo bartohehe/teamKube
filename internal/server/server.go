@@ -22,6 +22,8 @@ type Options struct {
 	UI fs.FS
 	// Snapshots provides the party state.
 	Snapshots Snapshots
+	// Logs opens pod logs.
+	Logs LogSource
 	// Heartbeat is how often an idle stream sends a comment line, so that
 	// proxies do not close it. Zero means 25 seconds.
 	Heartbeat time.Duration
@@ -36,13 +38,14 @@ func New(opts Options) http.Handler {
 	if opts.Heartbeat == 0 {
 		opts.Heartbeat = 25 * time.Second
 	}
-	a := &api{log: opts.Logger, snapshots: opts.Snapshots, heartbeat: opts.Heartbeat}
+	a := &api{log: opts.Logger, snapshots: opts.Snapshots, logs: opts.Logs, heartbeat: opts.Heartbeat}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealthz)
 	mux.HandleFunc("GET /readyz", a.handleReadyz)
 	mux.HandleFunc("GET /api/snapshot", a.handleSnapshot)
 	mux.HandleFunc("GET /api/stream", a.handleStream)
+	mux.HandleFunc("GET /api/pods/{namespace}/{name}/logs", a.handlePodLogs)
 	mux.HandleFunc("GET /api/", handleAPINotFound)
 	mux.Handle("GET /", staticHandler(opts.Logger, opts.UI))
 

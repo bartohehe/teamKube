@@ -37,6 +37,12 @@ input {
   outline-offset: 2px;
 }
 
+/* Copyable technical text: pod names, images, namespaces, logs. */
+.mono {
+  font: var(--type-mono);
+  overflow-wrap: anywhere;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

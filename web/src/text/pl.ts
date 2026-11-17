@@ -23,6 +23,10 @@ export const nouns = {
   podGenitive: { one: 'poda', few: 'podów', many: 'podów', other: 'poda' },
   app: { one: 'aplikacja', few: 'aplikacje', many: 'aplikacji', other: 'aplikacji' },
   node: { one: 'węzeł', few: 'węzły', many: 'węzłów', other: 'węzła' },
+  /** "0,09 rdzenia", "2 rdzenie" */
+  core: { one: 'rdzeń', few: 'rdzenie', many: 'rdzeni', other: 'rdzenia' },
+  /** After "z": "z 1 rdzenia", "z 6 rdzeni", "z 0,5 rdzenia". */
+  coreGenitive: { one: 'rdzenia', few: 'rdzeni', many: 'rdzeni', other: 'rdzenia' },
   /** "2 pody wymagają uwagi": the verb agrees with the number. */
   podNeedsAttention: {
     one: 'pod wymaga uwagi',
@@ -36,6 +40,8 @@ export const nouns = {
 export const timeWords = {
   today: 'dziś',
   since: 'od',
+  /** "od 1 dnia" */
+  oneDayGenitive: '1 dnia',
 };
 
 /** Status effects (DESIGN.md, "Efekty statusu"). */
@@ -94,6 +100,46 @@ export const ui = {
 
   hero: {
     back: 'Wróć do drużyny',
+    visit: (host: string) => `Odwiedź ${host}`,
+    level: (level: string) => `Poziom ${level}`,
+    promoted: (when: string) => `ostatni awans ${when}`,
+    namespace: 'Namespace',
+    stats: { hp: 'HP', cpu: 'Procesor', memory: 'Pamięć' },
+    hpText: (ready: number, total: number, podGenitive: string) => `${ready} z ${total} ${podGenitive} działa`,
+    noData: 'brak danych',
+    noMetricsHint: 'Klaster nie ma metrics-servera; po jego instalacji pojawi się tu zużycie procesora i pamięci.',
+    /** Appended when the bar compares with requests because limits are missing. */
+    requestSuffix: ' (request)',
+
+    squad: 'Oddział',
+    squadHint: 'Pody tej aplikacji. Kliknij poda, żeby zobaczyć jego dziennik.',
+    squadEmpty: 'Oddział jest pusty: żaden pod nie działa.',
+    restarts: (n: number) => `Restarty ${n}`,
+    running: (since: string) => `działa ${since}`,
+    node: (name: string) => `węzeł ${name}`,
+
+    equipment: 'Ekwipunek',
+    image: 'Obraz',
+    disk: 'Dysk',
+    address: 'Adres',
+    secrets: 'Sekrety',
+    secretsCount: (n: number) => `${n}, bez podglądu wartości`,
+    none: 'brak',
+
+    log: 'Dziennik poda',
+    container: 'Kontener',
+    previousRun: 'Poprzednie uruchomienie, zanim kontener padł',
+    currentRun: 'Bieżące uruchomienie',
+    logLoading: 'Wczytuję dziennik…',
+    logEmpty: 'Dziennik jest pusty.',
+    logEnded: 'Koniec dziennika.',
+    logErrors: {
+      not_found: 'Tego poda albo kontenera już nie ma.',
+      forbidden: 'Brak uprawnień do czytania dziennika (pods/log). Sprawdź RBAC panelu.',
+      waiting: 'Kontener jeszcze nie wystartował, więc nie ma dziennika.',
+      no_previous: 'Nie ma poprzedniego uruchomienia do pokazania.',
+      unavailable: 'Nie udało się pobrać dziennika. Wybierz poda jeszcze raz, żeby spróbować ponownie.',
+    } as Record<string, string>,
   },
 
   /** What the message window says when no action result is shown. */

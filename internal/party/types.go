@@ -68,6 +68,48 @@ type App struct {
 	Trouble   int       `json:"trouble"`
 	Addresses []Address `json:"addresses"`
 	Pods      []Pod     `json:"pods"`
+
+	// CPU (millicores) and Memory (bytes) of the running pods. Nil means
+	// "no data": metrics-server is missing or has no samples yet.
+	CPU    *Resource `json:"cpu"`
+	Memory *Resource `json:"memory"`
+
+	// Equipment (Ekwipunek).
+	Images  []string `json:"images"`
+	Volumes []Volume `json:"volumes"`
+	// Secrets counts distinct Secrets referenced by the pod specs. Their
+	// contents are never read.
+	Secrets int `json:"secrets"`
+}
+
+// Resource is the usage of one resource against limits or requests.
+type Resource struct {
+	Usage int64 `json:"usage"`
+	// Of is the sum of limits (or requests); 0 when neither is set on
+	// every container, and then Basis is empty and no bar is drawn.
+	Of    int64  `json:"of"`
+	Basis string `json:"basis"` // "limit", "request" or ""
+}
+
+// Volume is a PersistentVolumeClaim used by a character.
+type Volume struct {
+	Name string `json:"name"`
+	// Bytes is the bound capacity, or the requested size while pending.
+	Bytes int64 `json:"bytes"`
+}
+
+// Usage is the measured CPU and memory of one pod.
+type Usage struct {
+	CPUMilli    int64
+	MemoryBytes int64
+}
+
+// Container is a container of a pod, for picking whose log to read.
+type Container struct {
+	Name string `json:"name"`
+	// Crashed is true when the previous run of the container failed, so
+	// its log (previous=true) explains the crash.
+	Crashed bool `json:"crashed"`
 }
 
 // HP is ready pods out of all pods that should be running.
@@ -93,8 +135,9 @@ type Pod struct {
 	// Effect is nil for a healthy pod.
 	Effect *Effect `json:"effect"`
 	// Since is when the pod entered its current state.
-	Since   time.Time `json:"since"`
-	Trouble bool      `json:"trouble"`
+	Since      time.Time   `json:"since"`
+	Trouble    bool        `json:"trouble"`
+	Containers []Container `json:"containers"`
 }
 
 // Severity decides the color of an effect chip.
@@ -149,6 +192,8 @@ type Workload struct {
 	Labels      map[string]string
 	Annotations map[string]string
 	Template    corev1.PodTemplateSpec
+	// ClaimTemplates are StatefulSet volumeClaimTemplates names.
+	ClaimTemplates []string
 }
 
 // Revision is a ReplicaSet or ControllerRevision: a recorded rollout.
@@ -188,4 +233,8 @@ type Input struct {
 	Workloads  []Workload
 	Revisions  []Revision
 	Routes     []Route
+	Claims     []*corev1.PersistentVolumeClaim
+	// Usage maps "<namespace>/<pod>" to measured usage. Nil when the
+	// metrics API is not available.
+	Usage map[string]Usage
 }

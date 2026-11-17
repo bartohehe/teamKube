@@ -105,7 +105,7 @@ func TestClusterInput(t *testing.T) {
 	}
 
 	client := fake.NewClientset(objects...)
-	c, err := New(discard, client, nil, party.Capabilities{})
+	c, err := New(Options{Log: discard, Client: client})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestGatewayInformers(t *testing.T) {
 	}, route)
 	client := fake.NewClientset(&corev1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: "adguard", Name: "adguard-home-0"}})
 
-	c, err := New(discard, client, dyn, party.Capabilities{GatewayAPI: true})
+	c, err := New(Options{Log: discard, Client: client, Dynamic: dyn, Capabilities: party.Capabilities{GatewayAPI: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
