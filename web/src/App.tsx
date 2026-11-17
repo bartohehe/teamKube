@@ -1,31 +1,32 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useLiveSnapshot } from './api/live';
+import type { Snapshot } from './api/types';
+import { idleMessage } from './app/idleMessage';
 import { MessagesContext, type Messages } from './app/messages';
-import { useScreen, type Screen } from './app/useScreen';
+import { useNow } from './app/useNow';
+import { menuScreen, useRoute, type Route, type Screen } from './app/useScreen';
 import { JourneyPanel } from './components/JourneyPanel';
 import { MainMenu } from './components/MainMenu';
 import { MessageWindow } from './components/MessageWindow';
 import { CampScreen } from './screens/CampScreen';
+import { HeroScreen } from './screens/HeroScreen';
 import { LogScreen } from './screens/LogScreen';
 import { MapScreen } from './screens/MapScreen';
 import { PartyScreen } from './screens/PartyScreen';
-import { ui } from './text/pl';
-
-const screens: Record<Screen, () => ReactNode> = {
-  party: () => <PartyScreen />,
-  camp: () => <CampScreen />,
-  map: () => <MapScreen />,
-  log: () => <LogScreen />,
-};
+import { count } from './text/format';
+import { nouns, ui } from './text/pl';
 
 interface ActionMessage {
   text: string;
-  /** The navigation (see useScreen) during which the result was reported. */
+  /** The navigation (see useRoute) during which the result was reported. */
   visit: number;
 }
 
 /** The fixed frame: screen window, main menu, "W drodze" and messages. */
 export function App() {
-  const { screen, visit } = useScreen();
+  const { route, visit } = useRoute();
+  const { snapshot, status } = useLiveSnapshot();
+  const now = useNow();
   const [action, setAction] = useState<ActionMessage | null>(null);
 
   const say = useCallback((text: string) => setAction({ text, visit }), [visit]);
@@ -34,19 +35,50 @@ export function App() {
   // An action result stays only until the user changes the screen; after
   // that the window goes back to describing the current screen.
   const result = action && action.visit === visit ? action.text : null;
+  const journey = snapshot?.journey;
 
   return (
     <MessagesContext.Provider value={messages}>
       <div className="page">
         <div className="frame">
-          <main className="window screen">{screens[screen]()}</main>
+          <main className="window screen">{renderScreen(route, snapshot, now)}</main>
           <aside className="aside">
-            <MainMenu current={screen} subtitles={ui.menuSub} />
-            <JourneyPanel uptimeMs={null} apps={null} pods={null} trouble={null} />
+            <MainMenu current={menuScreen(route)} subtitles={menuSubtitles(snapshot)} />
+            <JourneyPanel
+              uptimeMs={journey?.since ? now.getTime() - new Date(journey.since).getTime() : null}
+              apps={journey?.apps ?? null}
+              pods={journey?.pods ?? null}
+              trouble={journey?.trouble ?? null}
+            />
           </aside>
         </div>
-        <MessageWindow text={result ?? ui.idleMessage[screen]} isResult={result != null} />
+        <MessageWindow text={result ?? idleMessage(route, snapshot, status)} isResult={result != null} />
       </div>
     </MessagesContext.Provider>
   );
+}
+
+function renderScreen(route: Route, snapshot: Snapshot | undefined, now: Date) {
+  switch (route.screen) {
+    case 'party':
+      return <PartyScreen snapshot={snapshot} now={now} />;
+    case 'hero':
+      return <HeroScreen appId={route.appId} snapshot={snapshot} />;
+    case 'camp':
+      return <CampScreen />;
+    case 'map':
+      return <MapScreen />;
+    case 'log':
+      return <LogScreen />;
+  }
+}
+
+function menuSubtitles(snapshot: Snapshot | undefined): Partial<Record<Screen, string>> {
+  const subs: Partial<Record<Screen, string>> = { map: ui.menuSub.map, log: ui.menuSub.log };
+  if (snapshot) {
+    const { apps, nodes } = snapshot.journey;
+    subs.party = count(apps, nouns.app);
+    subs.camp = nodes === 1 ? ui.menuSub.campOneNode : count(nodes, nouns.node);
+  }
+  return subs;
 }

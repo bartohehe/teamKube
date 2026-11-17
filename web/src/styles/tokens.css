@@ -117,6 +117,16 @@
   --portrait-log: 32px;
   --portrait-phone: 44px;
   --radius-portrait: 6px; /* prototype */
+  /* Initials sizes per portrait size (prototype). */
+  --portrait-type-list: 600 26px/1 var(--font-pixel);
+  --portrait-type-hero: 600 44px/1 var(--font-pixel);
+  --portrait-type-log: 600 13px/1 var(--font-pixel);
+  --portrait-type-phone: 600 19px/1 var(--font-pixel);
+
+  /* Party list (prototype) */
+  --bar-label-width: 70px;
+  --member-column: 300px; /* flex basis of the name and status columns */
+  --member-address: 200px; /* address column width */
 
   /* Rows and dialogs */
   --radius-row: 8px; /* prototype */

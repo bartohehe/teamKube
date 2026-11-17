@@ -5,18 +5,46 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"time"
 )
+
+// Snapshots is the part of live.Hub the handlers use. Depending on a small
+// interface instead of the concrete type keeps the handlers easy to test.
+type Snapshots interface {
+	Current() []byte
+	Subscribe() (<-chan []byte, func())
+}
+
+// Options configures the handler.
+type Options struct {
+	Logger *slog.Logger
+	// UI is the built frontend (web.Dist()).
+	UI fs.FS
+	// Snapshots provides the party state.
+	Snapshots Snapshots
+	// Heartbeat is how often an idle stream sends a comment line, so that
+	// proxies do not close it. Zero means 25 seconds.
+	Heartbeat time.Duration
+}
 
 // New returns the root HTTP handler.
 //
 // Routing uses the method and wildcard patterns added to net/http in Go 1.22,
 // for example "GET /healthz". A request with a matching path but another
 // method gets 405 Method Not Allowed automatically.
-func New(logger *slog.Logger, ui fs.FS) http.Handler {
-	mux := http.NewServeMux()
+func New(opts Options) http.Handler {
+	if opts.Heartbeat == 0 {
+		opts.Heartbeat = 25 * time.Second
+	}
+	a := &api{log: opts.Logger, snapshots: opts.Snapshots, heartbeat: opts.Heartbeat}
 
+	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealthz)
-	mux.Handle("GET /", staticHandler(logger, ui))
+	mux.HandleFunc("GET /readyz", a.handleReadyz)
+	mux.HandleFunc("GET /api/snapshot", a.handleSnapshot)
+	mux.HandleFunc("GET /api/stream", a.handleStream)
+	mux.HandleFunc("GET /api/", handleAPINotFound)
+	mux.Handle("GET /", staticHandler(opts.Logger, opts.UI))
 
 	return mux
 }
@@ -27,4 +55,10 @@ func New(logger *slog.Logger, ui fs.FS) http.Handler {
 func handleHealthz(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte("ok\n"))
+}
+
+// handleAPINotFound keeps unknown /api/ paths from falling through to the
+// frontend file server.
+func handleAPINotFound(w http.ResponseWriter, _ *http.Request) {
+	writeError(w, http.StatusNotFound, "not_found")
 }

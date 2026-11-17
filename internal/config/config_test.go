@@ -3,6 +3,7 @@ package config
 import (
 	"log/slog"
 	"testing"
+	"time"
 )
 
 func TestFromEnv(t *testing.T) {
@@ -15,18 +16,16 @@ func TestFromEnv(t *testing.T) {
 		{
 			name: "defaults",
 			env:  map[string]string{},
-			want: Config{Addr: DefaultAddr, LogLevel: slog.LevelInfo},
+			want: Config{Addr: DefaultAddr, LogLevel: slog.LevelInfo, TroubleAfter: DefaultTroubleAfter},
 		},
 		{
-			name: "custom address and level",
-			env:  map[string]string{EnvAddr: "127.0.0.1:9000", EnvLogLevel: "DEBUG"},
-			want: Config{Addr: "127.0.0.1:9000", LogLevel: slog.LevelDebug},
+			name: "custom values",
+			env:  map[string]string{EnvAddr: "127.0.0.1:9000", EnvLogLevel: "DEBUG", EnvTroubleAfter: "90s"},
+			want: Config{Addr: "127.0.0.1:9000", LogLevel: slog.LevelDebug, TroubleAfter: 90 * time.Second},
 		},
-		{
-			name:    "invalid level",
-			env:     map[string]string{EnvLogLevel: "loud"},
-			wantErr: true,
-		},
+		{name: "invalid level", env: map[string]string{EnvLogLevel: "loud"}, wantErr: true},
+		{name: "invalid duration", env: map[string]string{EnvTroubleAfter: "3 minutes"}, wantErr: true},
+		{name: "zero duration", env: map[string]string{EnvTroubleAfter: "0s"}, wantErr: true},
 	}
 
 	for _, tt := range tests {

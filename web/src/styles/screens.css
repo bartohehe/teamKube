@@ -1,0 +1,107 @@
+/* Screen-specific layout. Only tokens. */
+
+/* Drużyna */
+
+.party {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-l) var(--space-3xl);
+  padding: var(--space-ml) var(--space-l);
+  border-radius: var(--radius-row);
+}
+
+.member:hover {
+  background: var(--color-hover);
+}
+
+.member__open {
+  flex: 1 1 var(--member-column);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xl);
+  padding: var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.member__id {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.member__name {
+  font: var(--type-member-name);
+  overflow-wrap: anywhere;
+}
+
+.member__meta {
+  font: var(--type-meta);
+  color: var(--color-text-muted);
+}
+
+.member__status {
+  flex: 1 1 var(--member-column);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.member__hp {
+  display: flex;
+  align-items: center;
+  gap: var(--space-ml);
+}
+
+.member__effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: var(--space-3xl);
+}
+
+/* A fixed column keeps the HP bars aligned from row to row. */
+.member__address {
+  flex: 0 1 var(--member-address);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.member__address--none {
+  font: var(--type-meta);
+  color: var(--color-text-muted);
+}
+
+/* Karta postaci */
+
+.hero__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-l);
+}
+
+.hero__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xl) var(--space-window-gap);
+}
+
+.hero__name {
+  font: var(--type-hero-name);
+}

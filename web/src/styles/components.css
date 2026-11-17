@@ -73,6 +73,140 @@
   color: var(--color-danger);
 }
 
+/* Pixel button: Pixelify 17, at least 44 px high. */
+.pbtn {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-xl);
+  border: var(--border-control) solid var(--color-window-border);
+  border-radius: var(--radius-control);
+  background: var(--color-select);
+  color: var(--color-text);
+  font: var(--type-label);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pbtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.pbtn[aria-pressed='true'] {
+  background: var(--color-cursor);
+  border-color: var(--color-cursor);
+  color: var(--color-on-light);
+}
+
+/* Links to application addresses. */
+.hostlink {
+  color: var(--color-cursor);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hostlink:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Status effect chip: "Efekt: powód". */
+.chip {
+  display: inline-block;
+  padding: var(--pad-chip);
+  border-radius: var(--radius-chip);
+  font: var(--type-chip);
+  color: var(--color-on-light);
+}
+
+.chip--failed {
+  background: var(--color-chip-failed);
+}
+
+.chip--pending {
+  background: var(--color-chip-pending);
+}
+
+.chip--stopped {
+  background: var(--color-chip-stopped);
+}
+
+.ok-text {
+  font: var(--type-meta);
+  color: var(--color-ok);
+}
+
+/* Bar: 14 px, 2 px border, dark track. */
+.bar {
+  display: block;
+  flex: 1 1 auto;
+  height: var(--bar-height);
+  border: var(--border-control) solid var(--color-window-border);
+  border-radius: var(--radius-bar);
+  background: var(--color-well);
+  overflow: hidden;
+}
+
+.bar__fill {
+  display: block;
+  height: 100%;
+}
+
+.bar__fill--hp-full {
+  background: var(--color-hp-full);
+}
+
+.bar__fill--hp-half {
+  background: var(--color-hp-half);
+}
+
+.bar__fill--hp-low {
+  background: var(--color-hp-low);
+}
+
+.bar__fill--resource {
+  background: var(--color-resource);
+}
+
+.bar-label {
+  flex: none;
+  width: var(--bar-label-width);
+  font: var(--type-label);
+  color: var(--color-text-muted);
+}
+
+/* Portrait: square with initials. */
+.portrait {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-portrait);
+  box-shadow: var(--shadow-portrait);
+  color: var(--color-on-light);
+}
+
+.portrait--list {
+  width: var(--portrait-list);
+  height: var(--portrait-list);
+  font: var(--portrait-type-list);
+}
+
+.portrait--hero {
+  width: var(--portrait-hero);
+  height: var(--portrait-hero);
+  font: var(--portrait-type-hero);
+}
+
+.portrait--log {
+  width: var(--portrait-log);
+  height: var(--portrait-log);
+  font: var(--portrait-type-log);
+}
+
+.portrait--phone {
+  width: var(--portrait-phone);
+  height: var(--portrait-phone);
+  font: var(--portrait-type-phone);
+}
+
 /* Blinking ▼ in the message window. Disabled for reduced motion. */
 .blink {
   animation: blink 1s steps(1, end) infinite;

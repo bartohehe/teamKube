@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"time"
 )
 
 // Config holds everything the process needs to start.
@@ -12,16 +13,23 @@ type Config struct {
 	Addr string
 	// LogLevel controls the verbosity of the structured logger.
 	LogLevel slog.Level
+	// TroubleAfter is how long a pod may stay starting before it counts
+	// as trouble ("Kłopoty").
+	TroubleAfter time.Duration
 }
 
 // Environment variable names.
 const (
-	EnvAddr     = "TEAMKUBE_ADDR"
-	EnvLogLevel = "TEAMKUBE_LOG_LEVEL"
+	EnvAddr         = "TEAMKUBE_ADDR"
+	EnvLogLevel     = "TEAMKUBE_LOG_LEVEL"
+	EnvTroubleAfter = "TEAMKUBE_TROUBLE_AFTER"
 )
 
-// DefaultAddr is used when TEAMKUBE_ADDR is empty or unset.
-const DefaultAddr = ":8080"
+// Defaults used when a variable is empty or unset.
+const (
+	DefaultAddr         = ":8080"
+	DefaultTroubleAfter = 3 * time.Minute
+)
 
 // FromEnv builds a Config using getenv to look up variables.
 //
@@ -30,8 +38,9 @@ const DefaultAddr = ":8080"
 // process environment.
 func FromEnv(getenv func(string) string) (Config, error) {
 	cfg := Config{
-		Addr:     DefaultAddr,
-		LogLevel: slog.LevelInfo,
+		Addr:         DefaultAddr,
+		LogLevel:     slog.LevelInfo,
+		TroubleAfter: DefaultTroubleAfter,
 	}
 
 	if v := getenv(EnvAddr); v != "" {
@@ -44,6 +53,18 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		if err := cfg.LogLevel.UnmarshalText([]byte(v)); err != nil {
 			return Config{}, fmt.Errorf("%s: %w", EnvLogLevel, err)
 		}
+	}
+
+	if v := getenv(EnvTroubleAfter); v != "" {
+		// Go duration syntax: "90s", "3m", "1h30m".
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s: %w", EnvTroubleAfter, err)
+		}
+		if d <= 0 {
+			return Config{}, fmt.Errorf("%s: must be positive, got %s", EnvTroubleAfter, v)
+		}
+		cfg.TroubleAfter = d
 	}
 
 	return cfg, nil

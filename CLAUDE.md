@@ -50,7 +50,8 @@ decisions (in comments and in chat).
 
 ## Stack
 
-- **Backend:** Go (module `github.com/bartohehe/teamkube`, go 1.25+),
+- **Backend:** Go (module `github.com/bartohehe/teamkube`, go 1.26+, which
+  client-go v0.37 requires),
   `client-go` with `SharedInformerFactory` as the state cache, `net/http`
   with Go 1.22 routing patterns, Server-Sent Events for live updates,
   `log/slog` for logs. Out of cluster via `KUBECONFIG`, in cluster via
@@ -67,8 +68,14 @@ decisions (in comments and in chat).
 ```
 cmd/teamkube/        main: config, wiring, HTTP server, graceful shutdown
 internal/config/     env configuration (TEAMKUBE_*), pure FromEnv(getenv)
-internal/server/     routes, handlers, static frontend
+internal/party/      pure domain rules: grouping, HP, effects, level,
+                     promotion, initials, addresses; Build(Input) Snapshot
+internal/cluster/    kubeconfig / in-cluster config, API discovery,
+                     informers and listers, conversion to party.Input
+internal/live/       Hub (current snapshot + SSE subscribers), debounced Run
+internal/server/     routes, handlers (snapshot, stream, health), static UI
 web/                 Vite + React app (own package.json)
+web/src/api/         snapshot types (mirror party/types.go), live hook
 web/embed.go         package web: //go:embed all:dist (must sit next to dist/)
 web/dist/.gitkeep    keeps dist/ in git so Go compiles before a frontend build;
                      a Vite plugin re-creates it after each build
@@ -80,11 +87,10 @@ web/src/components/  shared UI pieces
 web/src/screens/     one file per screen
 ```
 
-Planned packages (add when the milestone needs them): `internal/cluster`
-(informers, clients, capability discovery), `internal/party` (pure domain
-rules), `internal/actions`, `internal/audit`, `internal/auth`, `deploy/`.
+Planned packages (add when the milestone needs them): `internal/actions`,
+`internal/audit`, `internal/auth`, `deploy/`.
 
-`go.mod` has `ignore ./web/node_modules` (Go 1.25): some npm packages ship
+`go.mod` has `ignore ./web/node_modules` (since Go 1.25): some npm packages ship
 `.go` files that would otherwise break `go test ./...` and golangci-lint.
 
 ## Architecture decisions
@@ -110,6 +116,26 @@ rules), `internal/actions`, `internal/audit`, `internal/auth`, `deploy/`.
   current screen again.
 - **Health:** `/healthz` never touches the cluster; `/readyz` turns ready
   only after the informer caches have synced.
+- **Live data:** informer events signal `Cluster.Changes()`; `live.Run`
+  debounces them (300 ms), rebuilds the whole snapshot from listers, and
+  also rebuilds every 15 s for time-based state (the trouble threshold).
+  Identical JSON is not re-sent. `/api/stream` sends the full snapshot as
+  `event: snapshot`; the frontend writes it into the TanStack Query cache.
+- **Optional APIs** (Gateway API, cert-manager, metrics.k8s.io) are
+  discovered once at start-up; HTTPRoutes and Gateways are read through the
+  dynamic client so there is no Gateway API Go dependency.
+- **Grouping details:** workloads use their own labels, then pod template
+  labels. Routes belong to the characters whose pods their backend Services
+  select, falling back to the route's labels. `druzyna/display-name` and
+  `druzyna/color` are read from the main workload, other workloads, then the
+  namespace (only when the namespace is the character).
+- **Effects details:** failures beat pending states; CrashLoopBackOff after
+  OOMKilled shows "Wyczerpany"; unknown waiting reasons count as "Wstaje";
+  Failed pods (e.g. Evicted) are "Nieprzytomny" and do not count in HP;
+  "Odpoczywa" shows on the list only when nothing in the squad runs.
+- **Main workload** (level): the one named like the group key, else the
+  first Deployment alphabetically, then StatefulSet, DaemonSet, CronJob.
+  Main container: `kubectl.kubernetes.io/default-container`, else the first.
 
 ## Commands (PowerShell)
 
@@ -122,7 +148,8 @@ task check      # golangci-lint, ESLint, tsc, go test, Vitest (same as CI)
 ```
 
 Environment: `TEAMKUBE_ADDR` (default `:8080`), `TEAMKUBE_LOG_LEVEL`
-(`debug|info|warn|error`), `KUBECONFIG`.
+(`debug|info|warn|error`), `TEAMKUBE_TROUBLE_AFTER` (default `3m`),
+`KUBECONFIG`.
 
 ## Tests
 
@@ -137,7 +164,8 @@ Environment: `TEAMKUBE_ADDR` (default `:8080`), `TEAMKUBE_LOG_LEVEL`
 0. Start: skeleton, CI, tokens, fonts, fixed frame. **Done.**
 1. Party (read only): informers, `/api/snapshot`, `/api/stream` (SSE),
    character list with HP, effects, addresses, "W drodze". Works against the
-   real cluster through kubeconfig.
+   real cluster through kubeconfig. **Done** (verified with the fake
+   clientset; first run against the real cluster still to confirm).
 2. Character card: stats, effects, squad, equipment, pod log (follow).
 3. Actions: Wskrześ, Odnów siły, Odpraw (confirm dialog), messages, audit.
 4. First deployment (not earlier): login, RBAC, Dockerfile, manifests, image

@@ -7,18 +7,33 @@ seconds: is everything working, and if not, what and where.
 
 The interface is in Polish. Single user, open source.
 
-> **Status:** milestone 0, the skeleton. The fixed frame (main menu,
-> "W drodze" panel, message window, empty screens) is in place; cluster data
-> arrives in milestone 1.
+> **Status:** milestone 1, read only. The party screen lists every
+> application with HP, status effects, level and address, and updates live.
+> The camp, map and log screens are still empty.
 
 ## Requirements
 
-- Go 1.25 or newer
+- Go 1.26 or newer
 - Node.js 22.12+ (or 20.19+) with npm
 - [Task](https://taskfile.dev): `winget install Task.Task` on Windows,
   `brew install go-task` on macOS
 - [golangci-lint](https://golangci-lint.run) v2 for `task lint`:
   `winget install GolangCI.golangci-lint` or `brew install golangci-lint`
+
+## Connecting to the cluster
+
+Outside the cluster the panel reads the kubeconfig the same way kubectl
+does: the `KUBECONFIG` variable, or `~/.kube/config`, with its current
+context. For a Talos cluster:
+
+```powershell
+talosctl kubeconfig            # merges the cluster into ~/.kube/config
+kubectl get nodes              # check that the context works
+```
+
+The panel only reads from the cluster in this version. Optional APIs are
+detected at start-up: metrics-server (`metrics.k8s.io`), Gateway API
+(`HTTPRoute`) and cert-manager. Restart the panel after installing one.
 
 ## Running (PowerShell)
 
@@ -52,6 +67,21 @@ The same commands work on macOS and Linux (`./bin/teamkube` there).
 | --- | --- | --- |
 | `TEAMKUBE_ADDR` | `:8080` | HTTP listen address |
 | `TEAMKUBE_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `TEAMKUBE_TROUBLE_AFTER` | `3m` | How long a pod may keep starting before it counts as trouble |
+| `KUBECONFIG` | `~/.kube/config` | Kubeconfig used outside the cluster |
+
+## Grouping and annotations
+
+Pods and workloads become characters by the label
+`app.kubernetes.io/part-of`, then `app.kubernetes.io/instance`, and
+otherwise by namespace. `kube-system`, `kube-public` and `kube-node-lease`
+are not characters. Two optional annotations, on a workload (or on the
+namespace when the namespace is the character), change what is shown:
+
+| Annotation | Example | Effect |
+| --- | --- | --- |
+| `druzyna/display-name` | `Portal kursów` | Character name |
+| `druzyna/color` | `#FFC25C` | One of the eight portrait colors |
 
 ## Layout
 
