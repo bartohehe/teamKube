@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -59,10 +60,10 @@ func TestRunDebouncesChanges(t *testing.T) {
 
 		h := NewHub()
 		changes := make(chan struct{}, 1)
-		builds := 0
+		var builds atomic.Int32
 		build := func() ([]byte, error) {
-			builds++
-			return []byte{byte(builds)}, nil
+			n := builds.Add(1)
+			return []byte{byte(n)}, nil
 		}
 		log := slog.New(slog.NewTextHandler(io.Discard, nil))
 		go Run(ctx, log, h, changes, build, 200*time.Millisecond, time.Hour)
@@ -74,15 +75,15 @@ func TestRunDebouncesChanges(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if builds != 1 {
-			t.Errorf("builds after a burst = %d, want 1", builds)
+		if n := builds.Load(); n != 1 {
+			t.Errorf("builds after a burst = %d, want 1", n)
 		}
 
 		// The interval rebuild runs without any change.
 		time.Sleep(time.Hour)
 		synctest.Wait()
-		if builds != 2 {
-			t.Errorf("builds after the interval = %d, want 2", builds)
+		if n := builds.Load(); n != 2 {
+			t.Errorf("builds after the interval = %d, want 2", n)
 		}
 	})
 }
