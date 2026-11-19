@@ -119,7 +119,7 @@ kubectl -n teamkube rollout status deployment/teamkube
 ```
 
 Pin a version instead of `latest` in `deploy/kustomization.yaml`
-(`newTag: v0.4.0`). To try it before setting up access:
+(`newTag: 0.4.0`; git tag `v0.4.0` publishes image tag `0.4.0`). To try it before setting up access:
 
 ```powershell
 kubectl -n teamkube port-forward svc/teamkube 8080:80

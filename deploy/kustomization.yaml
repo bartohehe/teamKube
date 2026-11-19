@@ -9,5 +9,5 @@ resources:
   # - ingress.yaml
 images:
   - name: ghcr.io/bartohehe/teamkube
-    # Set to a released tag: kustomize edit set image ghcr.io/bartohehe/teamkube:v0.4.0
-    newTag: latest
+    # A released version. Git tag v0.4.0 publishes image tag 0.4.0 (no "v").
+    newTag: 0.4.0
