@@ -43,6 +43,9 @@ const snapshot = (apps: App[], system: Pod[] = []): Snapshot => ({
   apps,
   system,
   capabilities: { metrics: false, gatewayApi: false, certManager: false },
+  nodes: [],
+  places: [],
+  log: [],
 });
 
 const crash: Effect = { kind: 'unconscious', severity: 'failed', reason: 'CrashLoopBackOff' };

@@ -7,15 +7,17 @@ seconds: is everything working, and if not, what and where.
 
 The interface is in Polish. Single user, open source.
 
-> **Status:** milestone 4. The party screen lists every application with
+> **Status:** milestone 5. The party screen lists every application with
 > HP, status effects, level and address, and updates live. Each character
 > card shows CPU and memory (with metrics-server), the squad of pods,
 > equipment and a live pod log, and has three commands: Wskrześ (delete a
 > pod so its controller recreates it), Odnów siły (`kubectl rollout
 > restart`) and Odpraw z drużyny (delete the app's workloads after typing
 > the namespace; volumes and secrets stay). The panel needs a password, and
-> it ships as a container image with Kubernetes manifests. The camp, map
-> and log screens are still empty.
+> it ships as a container image with Kubernetes manifests. The camp (nodes,
+> disk, Zaplecze), the map (addresses, certificates, Odnów ochronę) and the
+> log (events, rollouts, panel actions) are in place; the phone layout is
+> next.
 
 ## Requirements
 
@@ -101,7 +103,12 @@ The same commands work on macOS and Linux.
 
 Images are published to `ghcr.io/bartohehe/teamkube` for every version tag
 (`git tag v0.4.0; git push --tags`), for amd64 and arm64. Manifests are in
-`deploy/` (Kustomize):
+`deploy/` (Kustomize).
+
+GitHub creates the package as **private**, so the cluster cannot pull it
+until you either make it public (GitHub → your profile → Packages →
+teamkube → Package settings → Change visibility) or give the Deployment an
+`imagePullSecret` with a token that has `read:packages`.
 
 | File | What |
 | --- | --- |

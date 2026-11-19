@@ -11,6 +11,8 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/bartohehe/teamkube/internal/audit"
 )
 
 // Snapshot is the whole state the frontend renders. It is sent as JSON by
@@ -24,6 +26,12 @@ type Snapshot struct {
 	// System lists pods from the system namespaces (Zaplecze in the camp).
 	System       []Pod        `json:"system"`
 	Capabilities Capabilities `json:"capabilities"`
+	// Nodes are the camps.
+	Nodes []NodeView `json:"nodes"`
+	// Places are the addresses of the map, sorted by host.
+	Places []Place `json:"places"`
+	// Log is the Dziennik: cluster events and panel actions, newest first.
+	Log []LogEntry `json:"log"`
 }
 
 // Capabilities reports optional cluster APIs. The UI hides or degrades the
@@ -154,6 +162,8 @@ const (
 	SeverityFailed  Severity = "failed"
 	SeverityPending Severity = "pending"
 	SeverityStopped Severity = "stopped"
+	// SeverityOK marks log entries that are good news.
+	SeverityOK Severity = "ok"
 )
 
 // EffectKind names a status effect. The frontend maps it to a Polish word.
@@ -206,6 +216,10 @@ type Workload struct {
 type Revision struct {
 	OwnerUID  types.UID
 	CreatedAt time.Time
+	// Name of the ReplicaSet or ControllerRevision.
+	Name string
+	// Image of the main container, known for ReplicaSets only.
+	Image string
 }
 
 // Route is an Ingress or HTTPRoute reduced to what the party screen needs.
@@ -222,6 +236,9 @@ type RouteHost struct {
 	Host string
 	// Secure is true when the host is served over TLS.
 	Secure bool
+	// SecretName is the TLS Secret of an Ingress host, which links it to
+	// the cert-manager Certificate that fills that Secret.
+	SecretName string
 }
 
 // Input is everything Build needs, read from the informer caches.
@@ -243,4 +260,12 @@ type Input struct {
 	// Usage maps "<namespace>/<pod>" to measured usage. Nil when the
 	// metrics API is not available.
 	Usage map[string]Usage
+
+	// NodeUsage maps node name to measured usage (metrics API).
+	NodeUsage map[string]Usage
+	// NodeDisk maps node name to its root filesystem usage.
+	NodeDisk     map[string]Disk
+	Certificates []Certificate
+	Events       []Event
+	Audit        []audit.Entry
 }

@@ -14,6 +14,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/kubernetes/fake"
@@ -30,6 +31,7 @@ var now = time.Date(2026, 11, 17, 21, 40, 0, 0, time.UTC)
 type stubCache struct {
 	pods      []*corev1.Pod
 	workloads []party.Workload
+	certs     []*unstructured.Unstructured
 	err       error
 }
 
@@ -93,7 +95,7 @@ func newService(objs ...runtime.Object) (*Service, *fake.Clientset, *audit.Log) 
 	client := fake.NewClientset(objs...)
 	cache := &stubCache{pods: []*corev1.Pod{ownedPod, orphanPod}, workloads: workloadsOf(deploy, sts, ds, cron)}
 	log := audit.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
-	return New(client, cache, log, func() time.Time { return now }), client, log
+	return New(client, nil, cache, log, func() time.Time { return now }), client, log
 }
 
 func TestRevive(t *testing.T) {
@@ -313,4 +315,16 @@ func TestCodeOf(t *testing.T) {
 			t.Errorf("CodeOf(%v) = %q, want %q", tt.err, got, tt.want)
 		}
 	}
+}
+
+func (c *stubCache) Certificate(namespace, name string) (*unstructured.Unstructured, error) {
+	if c.err != nil {
+		return nil, c.err
+	}
+	for _, cert := range c.certs {
+		if cert.GetNamespace() == namespace && cert.GetName() == name {
+			return cert, nil
+		}
+	}
+	return nil, apierrors.NewNotFound(certificatesGVR.GroupResource(), name)
 }

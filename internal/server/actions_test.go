@@ -131,3 +131,20 @@ func TestActionEndpoints(t *testing.T) {
 		})
 	}
 }
+
+func (f *fakeActions) Renew(_ context.Context, actor, ns, name string) (actions.Result, error) {
+	f.call = fmt.Sprintf("renew %s/%s by %s", ns, name, actor)
+	return actions.Result{At: at, Changed: []string{"certificate/" + name}}, f.err
+}
+
+func TestRenewEndpoint(t *testing.T) {
+	fa := &fakeActions{}
+	h := New(Options{Auth: allowAll{}, Logger: discard, UI: fstest.MapFS{}, Snapshots: live.NewHub(), Actions: fa})
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/certificates/courses/kursy-tls/renew", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 || fa.call != "renew courses/kursy-tls by 192.0.2.1" {
+		t.Errorf("status %d, call %q", rec.Code, fa.call)
+	}
+}

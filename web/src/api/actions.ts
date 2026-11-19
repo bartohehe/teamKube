@@ -51,3 +51,7 @@ export function restartApp(namespace: string, key: string): Promise<ActionResult
 export function dismissApp(namespace: string, key: string, confirm: string): Promise<ActionResult> {
   return post(`/api/apps/${seg(namespace)}/${seg(key)}/dismiss`, { confirm });
 }
+
+export function renewCertificate(namespace: string, name: string): Promise<ActionResult> {
+  return post(`/api/certificates/${seg(namespace)}/${seg(name)}/renew`, {});
+}

@@ -49,7 +49,7 @@ export function App({ onLogout }: AppProps) {
           </aside>
         </div>
         <MessageWindow
-          text={record ? actionMessage(record) : idleMessage(route, snapshot, status)}
+          text={record ? actionMessage(record) : idleMessage(route, snapshot, status, now)}
           isResult={record != null}
         />
       </div>
@@ -65,11 +65,11 @@ function renderScreen(route: Route, snapshot: Snapshot | undefined, now: Date) {
       // key: a different character starts with fresh local state.
       return <HeroScreen key={route.appId} appId={route.appId} snapshot={snapshot} now={now} />;
     case 'camp':
-      return <CampScreen />;
+      return <CampScreen snapshot={snapshot} now={now} />;
     case 'map':
-      return <MapScreen />;
+      return <MapScreen snapshot={snapshot} now={now} />;
     case 'log':
-      return <LogScreen />;
+      return <LogScreen snapshot={snapshot} now={now} />;
   }
 }
 

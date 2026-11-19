@@ -18,6 +18,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/klog/v2"
@@ -97,17 +98,31 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("metrics client: %w", err)
 	}
-	podMetrics := func(ctx context.Context) (*metricsv1beta1.PodMetricsList, error) {
-		return metrics.MetricsV1beta1().PodMetricses("").List(ctx, metav1.ListOptions{})
+	opts := cluster.Options{
+		Log:     logger,
+		Client:  client,
+		Dynamic: dyn,
+		PodMetrics: func(ctx context.Context) (*metricsv1beta1.PodMetricsList, error) {
+			return metrics.MetricsV1beta1().PodMetricses("").List(ctx, metav1.ListOptions{})
+		},
+		NodeMetrics: func(ctx context.Context) (*metricsv1beta1.NodeMetricsList, error) {
+			return metrics.MetricsV1beta1().NodeMetricses().List(ctx, metav1.ListOptions{})
+		},
+		// The kubelet's summary through the API server proxy; needs get on
+		// nodes/proxy. Works the same on Talos, which has no node SSH.
+		NodeStats: func(ctx context.Context, node string) ([]byte, error) {
+			return client.CoreV1().RESTClient().Get().
+				AbsPath("/api/v1/nodes", node, "proxy", "stats", "summary").DoRaw(ctx)
+		},
 	}
 
 	hub := live.NewHub()
 	lazy := &lazyCluster{}
 	auditLog := audit.New(logger)
-	actionService := actions.New(client, lazy, auditLog, nil)
+	actionService := actions.New(client, dyn, lazy, auditLog, nil)
 	// The cluster connects in the background: the HTTP server starts at
 	// once, answers /healthz, and reports "syncing" until data arrives.
-	go watchCluster(ctx, logger, cluster.Options{Log: logger, Client: client, Dynamic: dyn, PodMetrics: podMetrics}, hub, lazy, cfg.TroubleAfter)
+	go watchCluster(ctx, logger, opts, hub, lazy, auditLog, cfg.TroubleAfter)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
@@ -146,7 +161,7 @@ func run() error {
 
 // watchCluster discovers the optional APIs (retrying until the API server
 // answers), starts the informers and keeps the hub up to date.
-func watchCluster(ctx context.Context, log *slog.Logger, opts cluster.Options, hub *live.Hub, lazy *lazyCluster, troubleAfter time.Duration) {
+func watchCluster(ctx context.Context, log *slog.Logger, opts cluster.Options, hub *live.Hub, lazy *lazyCluster, auditLog *audit.Log, troubleAfter time.Duration) {
 	caps, err := discoverWithRetry(ctx, log, opts.Client)
 	if err != nil {
 		return // ctx canceled
@@ -170,9 +185,32 @@ func watchCluster(ctx context.Context, log *slog.Logger, opts cluster.Options, h
 		if err != nil {
 			return nil, err
 		}
+		in.Audit = auditLog.Entries()
 		return json.Marshal(party.Build(in))
 	}
-	live.Run(ctx, log, hub, c.Changes(), build, rebuildDebounce, rebuildInterval)
+	live.Run(ctx, log, hub, merge(ctx, c.Changes(), auditLog.Changes()), build, rebuildDebounce, rebuildInterval)
+}
+
+// merge forwards signals from several channels into one, so a rebuild
+// follows cluster changes and new audit entries alike.
+func merge(ctx context.Context, sources ...<-chan struct{}) <-chan struct{} {
+	out := make(chan struct{}, 1)
+	for _, src := range sources {
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-src:
+					select {
+					case out <- struct{}{}:
+					default: // a signal is already pending
+					}
+				}
+			}
+		}()
+	}
+	return out
 }
 
 // discoverWithRetry calls cluster.Discover with exponential backoff, from
@@ -233,4 +271,13 @@ func (l *lazyCluster) Workloads(namespace, key string) ([]party.Workload, error)
 		return nil, actions.ErrNotReady
 	}
 	return c.Workloads(namespace, key)
+}
+
+// Certificate implements actions.Cache.
+func (l *lazyCluster) Certificate(namespace, name string) (*unstructured.Unstructured, error) {
+	c, ok := l.ready()
+	if !ok {
+		return nil, actions.ErrNotReady
+	}
+	return c.Certificate(namespace, name)
 }

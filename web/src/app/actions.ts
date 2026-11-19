@@ -9,7 +9,7 @@
  */
 import type { App, Effect, Pod, Snapshot } from '../api/types';
 
-export type ActionKind = 'revive' | 'restart' | 'dismiss';
+export type ActionKind = 'revive' | 'restart' | 'dismiss' | 'renew';
 export type ActionStatus = 'sending' | 'running' | 'done' | 'failed';
 
 export interface ActionRecord {
@@ -20,6 +20,10 @@ export interface ActionRecord {
   namespace: string;
   /** Wskrześ: the pod. */
   pod?: string;
+  /** Odnów ochronę: the host, and the certificate's end before and after. */
+  host?: string;
+  certBefore?: string | null;
+  certUntil?: string | null;
   /** Wskrześ of a pod without a controller: it will not come back. */
   orphan?: boolean;
   /** Pods (podKey) this action replaces; shown as "restart z panelu". */
@@ -68,6 +72,11 @@ export function replacedBy(kind: ActionKind, app: App, pod?: Pod): string[] {
 
 /** Whether the cluster finished what the action started. */
 export function isComplete(record: ActionRecord, snapshot: Snapshot): boolean {
+  if (record.kind === 'renew') {
+    const cert = snapshot.places.find((p) => p.host === record.host)?.certificate;
+    // Done once cert-manager stored a new certificate that is valid.
+    return !cert || (cert.notAfter !== record.certBefore && cert.state === 'valid');
+  }
   const app = snapshot.apps.find((a) => a.id === record.appId);
   if (!app) return true; // the character is gone: nothing left to wait for
   const keys = new Set(app.pods.map(podKey));
@@ -88,7 +97,8 @@ function settle(record: ActionRecord, snapshot: Snapshot | undefined): ActionRec
   if (record.status !== 'running' || !snapshot || !isComplete(record, snapshot)) return record;
   const app = snapshot.apps.find((a) => a.id === record.appId);
   const healthyAfter = !!app && app.hp.total > 0 && app.hp.ready === app.hp.total && app.effects.length === 0;
-  return { ...record, status: 'done', healthyAfter };
+  const certUntil = snapshot.places.find((p) => p.host === record.host)?.certificate?.notAfter ?? null;
+  return { ...record, status: 'done', healthyAfter, certUntil };
 }
 
 export function actionsReducer(state: ActionRecord[], msg: ActionMsg): ActionRecord[] {
@@ -126,7 +136,12 @@ export function restartingPods(records: ActionRecord[]): Set<string> {
 
 /** Whether a whole-character action is in flight for appId. */
 export function appBusy(records: ActionRecord[], appId: string): boolean {
-  return records.some((r) => inFlight(r) && r.appId === appId && r.kind !== 'revive');
+  return records.some((r) => inFlight(r) && r.appId === appId && (r.kind === 'restart' || r.kind === 'dismiss'));
+}
+
+/** Whether Odnów ochronę is in flight for host. */
+export function renewBusy(records: ActionRecord[], host: string): boolean {
+  return records.some((r) => inFlight(r) && r.kind === 'renew' && r.host === host);
 }
 
 /** Reason marking a pod restarted from the panel ("Wstaje: restart z panelu"). */

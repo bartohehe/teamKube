@@ -222,7 +222,7 @@ func TestBuild(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := `{"journey":{"since":null,"nodes":0,"apps":0,"pods":0,"trouble":0},"apps":[],"system":[],"capabilities":{"metrics":false,"gatewayApi":false,"certManager":false}}`
+		want := `{"journey":{"since":null,"nodes":0,"apps":0,"pods":0,"trouble":0},"apps":[],"system":[],"capabilities":{"metrics":false,"gatewayApi":false,"certManager":false},"nodes":[],"places":[],"log":[]}`
 		if string(b) != want {
 			t.Errorf("JSON = %s\nwant   %s", b, want)
 		}

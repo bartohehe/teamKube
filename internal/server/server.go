@@ -69,6 +69,7 @@ func New(opts Options) http.Handler {
 	mux.HandleFunc("POST /api/pods/{namespace}/{name}/revive", guardWrite(session(a.handleRevive)))
 	mux.HandleFunc("POST /api/apps/{namespace}/{key}/restart", guardWrite(session(a.handleRestart)))
 	mux.HandleFunc("POST /api/apps/{namespace}/{key}/dismiss", guardWrite(session(a.handleDismiss)))
+	mux.HandleFunc("POST /api/certificates/{namespace}/{name}/renew", guardWrite(session(a.handleRenew)))
 
 	mux.HandleFunc("GET /api/", handleAPINotFound)
 

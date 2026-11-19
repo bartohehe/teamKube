@@ -204,6 +204,35 @@ that `node_modules/@emnapi/core` is in `package-lock.json`.
   container whose previous run failed, the card shows that run's log too.
   The frontend batches lines every 50 ms (setTimeout, so it also works in a
   background tab) and keeps the last 1000.
+- **Camp (Obóz):** `party.NodeViews`: Ready condition and its transition
+  time, model from `druzyna/model` else `nodeInfo.osImage`, CPU/memory from
+  NodeMetrics against allocatable (polled with pod metrics), disk from the
+  kubelet `stats/summary` through the API server proxy every 60 s (needs
+  `nodes/proxy` get), pod slots = active pods on the node / allocatable pods.
+  One node shows "Wolne miejsce w obozie".
+- **Map (Mapa):** one place per host from Ingress and HTTPRoute; owner is
+  the first character found for the route. Certificates (cert-manager,
+  dynamic informer) match by the Ingress TLS secret name first, then by DNS
+  name (one-label wildcards). `party.CertState`: valid, expiring (14 days or
+  less: renewal should have happened at 2/3 of the lifetime), expired,
+  failing (Ready=False), pending. Without cert-manager the column is hidden.
+- **Odnów ochronę:** `POST /api/certificates/{ns}/{name}/renew`, as
+  `cmctl renew` (cert-manager/cmctl `pkg/renew`): condition Issuing=True,
+  reason ManuallyTriggered, message "Certificate re-issuance manually
+  triggered", observedGeneration. Sent as a JSON merge patch of the status
+  subresource (RBAC allows `patch` on `certificates/status`, not `update`)
+  with the full conditions list and `metadata.resourceVersion` for an
+  optimistic lock. The frontend waits until `notAfter` changes and the
+  certificate is valid.
+- **Log (Dziennik):** `party.buildLog` merges events.k8s.io events
+  (`TranslateEvent`: BackOff, image failures, Pulling, FailedScheduling,
+  Unhealthy, node and certificate events, other Warnings; routine Normal
+  events dropped), rollouts from ReplicaSets/ControllerRevisions of the
+  last 7 days (new image = "promoted" with the RS image tag, same image =
+  "renewed"), and the audit ring. Newest first, 150 entries, in the
+  snapshot. Entries carry the character's name, initials and colour; a
+  dismissed character is shown by its key. The audit log signals changes,
+  merged with cluster changes, so actions show up at once.
 
 ## Commands (PowerShell)
 
@@ -247,5 +276,6 @@ Environment: `TEAMKUBE_PASSWORD_HASH` (required), `TEAMKUBE_ADDR` (default `:808
 4. First deployment (not earlier): login, RBAC, Dockerfile, manifests, image
    build on tag in CI. **Done.** Image built on every push, pushed to
    GHCR on `v*` tags (amd64, arm64). Not yet deployed to the real cluster.
-5. Camp, Map, Log screens.
+5. Camp, Map, Log screens. **Done** (with Odnów ochronę), tested with fake
+   clients.
 6. Mobile view per `DruzynaTelefon.dc.html`.

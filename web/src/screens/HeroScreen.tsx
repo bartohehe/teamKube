@@ -4,12 +4,13 @@ import type { App, Pod, Snapshot } from '../api/types';
 import { appBusy, podKey, restartingPods, withPanelRestarts } from '../app/actions';
 import { useActionsApi } from '../app/useActions';
 import { go, screenHref } from '../app/useScreen';
-import { Bar, hpPercent, hpTone } from '../components/Bar';
+import { hpPercent, hpTone } from '../components/Bar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EffectChip } from '../components/EffectChip';
 import { LogView } from '../components/LogView';
 import { Portrait } from '../components/Portrait';
-import { cpuStat, memoryStat, type StatView } from '../lib/stats';
+import { cpuStat, memoryStat } from '../lib/stats';
+import { StatRow } from '../components/StatRow';
 import { count, formatBytes, formatDeployed, formatSince, pluralForm } from '../text/format';
 import { nouns, ui } from '../text/pl';
 
@@ -179,18 +180,6 @@ function HeroHead({ app, now, metrics }: { app: App; now: Date; metrics: boolean
         <StatRow label={ui.hero.stats.memory} tone="resource" view={memoryStat(app.memory)} />
         {!metrics && <p className="hero__hint">{ui.hero.noMetricsHint}</p>}
       </div>
-    </div>
-  );
-}
-
-function StatRow({ label, tone, view }: { label: string; tone: Parameters<typeof Bar>[0]['tone']; view: StatView }) {
-  return (
-    <div className="stat">
-      <span className="stat__label">{label}</span>
-      {/* Without anything to compare with, the bar stays empty; the
-          sentence next to it carries the value. */}
-      <Bar percent={view.percent ?? 0} tone={tone} label={`${label}: ${view.text}`} />
-      <span className="stat__text">{view.text}</span>
     </div>
   );
 }

@@ -70,7 +70,7 @@ func Build(in Input) Snapshot {
 		g.workloads = append(g.workloads, w)
 	}
 
-	attachRoutes(in, groups)
+	hosts := attachRoutes(in, groups)
 
 	for _, g := range groups {
 		// A route alone (no pods, no workloads) is not a character.
@@ -95,7 +95,72 @@ func Build(in Input) Snapshot {
 	snap.Journey.Apps = len(snap.Apps)
 	snap.Journey.Nodes = len(in.Nodes)
 	snap.Journey.Since = oldestReadyNode(in.Nodes)
+
+	apps := make(map[string]*App, len(snap.Apps))
+	for i := range snap.Apps {
+		apps[snap.Apps[i].ID] = &snap.Apps[i]
+	}
+	snap.Nodes = NodeViews(in.Nodes, in.Pods, in.NodeUsage, in.NodeDisk)
+	snap.Places = buildPlaces(hosts, apps, in.Certificates, in.Capabilities.CertManager, in.Now)
+	snap.Log = buildLog(in, groups, apps)
 	return snap
+}
+
+// buildLog assembles the Dziennik from events, rollouts and the audit log,
+// and puts the character's portrait on every entry that has one.
+func buildLog(in Input, groups map[string]*group, apps map[string]*App) []LogEntry {
+	// Which character owns a pod or a workload, for event attribution.
+	owner := map[string]string{} // "kind/namespace/name" -> app ID
+	byUID := map[string]Workload{}
+	appOfUID := map[string]string{}
+	for id, g := range groups {
+		for _, p := range g.pods {
+			owner["pod/"+p.Namespace+"/"+p.Name] = id
+		}
+		for _, w := range g.workloads {
+			owner[strings.ToLower(string(w.Kind))+"/"+w.Namespace+"/"+w.Name] = id
+			byUID[string(w.UID)] = w
+			appOfUID[string(w.UID)] = id
+		}
+	}
+
+	var entries []LogEntry
+	for _, e := range in.Events {
+		le, ok := TranslateEvent(e)
+		if !ok || IsSystemNamespace(e.Namespace) && le.Node == "" && le.Severity != SeverityFailed {
+			continue
+		}
+		le.AppID = owner[strings.ToLower(e.Kind)+"/"+e.Namespace+"/"+e.Name]
+		if le.AppID == "" && e.Namespace != "" && groups[AppID(e.Namespace, e.Namespace)] != nil {
+			// A pod that is already gone: fall back to the namespace character.
+			le.AppID = AppID(e.Namespace, e.Namespace)
+		}
+		entries = append(entries, le)
+	}
+
+	entries = append(entries, revisionEntries(in.Revisions, byUID, appOfUID, in.Now)...)
+	nsApp := func(ns string) string {
+		if groups[AppID(ns, ns)] != nil {
+			return AppID(ns, ns)
+		}
+		return ""
+	}
+	entries = append(entries, auditEntries(in.Audit, nsApp)...)
+
+	for i := range entries {
+		e := &entries[i]
+		if e.AppID == "" {
+			continue
+		}
+		if app := apps[e.AppID]; app != nil {
+			e.AppName, e.Initials, e.ColorIndex = app.Name, app.Initials, app.ColorIndex
+		} else {
+			// The character is gone (dismissed): use its key.
+			_, key, _ := strings.Cut(e.AppID, "/")
+			e.AppName, e.Initials = key, Initials(key)
+		}
+	}
+	return sortLog(entries)
 }
 
 func buildApp(g *group, in Input, nsAnnotations map[string]string) App {
@@ -243,7 +308,8 @@ func podView(pod *corev1.Pod, now time.Time, troubleAfter time.Duration) Pod {
 // attachRoutes adds route hosts to characters. A route belongs to the
 // characters whose pods its backend Services select; when that finds
 // nothing (no Service, no selector), the route's own labels decide.
-func attachRoutes(in Input, groups map[string]*group) {
+func attachRoutes(in Input, groups map[string]*group) []placeHost {
+	var places []placeHost
 	services := map[string]*corev1.Service{}
 	for _, s := range in.Services {
 		services[s.Namespace+"/"+s.Name] = s
@@ -274,19 +340,28 @@ func attachRoutes(in Input, groups map[string]*group) {
 			ids[AppID(r.Namespace, GroupKey(r.Namespace, r.Labels))] = true
 		}
 
-		for id := range ids {
-			g := groups[id]
-			if g == nil {
+		// The map shows every host once, with the first character (by ID) it
+		// belongs to; a host without a character is still a place.
+		owner := ""
+		for _, id := range sortedKeys(ids) {
+			if groups[id] != nil {
+				owner = id
+				break
+			}
+		}
+		for _, h := range r.Hosts {
+			if h.Host == "" || strings.HasPrefix(h.Host, "*") {
 				continue
 			}
-			for _, h := range r.Hosts {
-				if h.Host == "" || strings.HasPrefix(h.Host, "*") {
-					continue
+			places = append(places, placeHost{host: h.Host, namespace: r.Namespace, secure: h.Secure, secretName: h.SecretName, appID: owner})
+			for id := range ids {
+				if g := groups[id]; g != nil {
+					g.hosts[h.Host] = g.hosts[h.Host] || h.Secure
 				}
-				g.hosts[h.Host] = g.hosts[h.Host] || h.Secure
 			}
 		}
 	}
+	return places
 }
 
 // oldestReadyNode returns when the longest-running Ready node became Ready.

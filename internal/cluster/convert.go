@@ -46,16 +46,21 @@ func workloads(deps []*appsv1.Deployment, sts []*appsv1.StatefulSet, ds []*appsv
 // of the controller that owns them.
 func revisions(rss []*appsv1.ReplicaSet, crs []*appsv1.ControllerRevision) []party.Revision {
 	out := make([]party.Revision, 0, len(rss)+len(crs))
-	add := func(m *metav1.ObjectMeta) {
+	add := func(m *metav1.ObjectMeta, image string) {
 		if owner := metav1.GetControllerOfNoCopy(m); owner != nil {
-			out = append(out, party.Revision{OwnerUID: owner.UID, CreatedAt: m.CreationTimestamp.Time})
+			out = append(out, party.Revision{OwnerUID: owner.UID, CreatedAt: m.CreationTimestamp.Time, Name: m.Name, Image: image})
 		}
 	}
 	for _, rs := range rss {
-		add(&rs.ObjectMeta)
+		image := ""
+		if c := party.MainContainer(rs.Spec.Template.Annotations, &rs.Spec.Template.Spec); c != nil {
+			image = c.Image
+		}
+		add(&rs.ObjectMeta, image)
 	}
+	// ControllerRevision data is an opaque patch; the image is not read.
 	for _, cr := range crs {
-		add(&cr.ObjectMeta)
+		add(&cr.ObjectMeta, "")
 	}
 	return out
 }
@@ -67,14 +72,14 @@ func ingressRoutes(ings []*networkingv1.Ingress) []party.Route {
 		r := party.Route{Namespace: ing.Namespace, Labels: ing.Labels}
 
 		// A TLS entry without hosts covers every host of the Ingress.
-		tls := map[string]bool{}
+		tls := map[string]string{} // host -> TLS secret name
 		tlsAll := false
 		for _, t := range ing.Spec.TLS {
 			if len(t.Hosts) == 0 {
 				tlsAll = true
 			}
 			for _, h := range t.Hosts {
-				tls[h] = true
+				tls[h] = t.SecretName
 			}
 		}
 
@@ -83,7 +88,8 @@ func ingressRoutes(ings []*networkingv1.Ingress) []party.Route {
 		}
 		for _, rule := range ing.Spec.Rules {
 			if rule.Host != "" {
-				r.Hosts = append(r.Hosts, party.RouteHost{Host: rule.Host, Secure: tlsAll || tls[rule.Host]})
+				secret, ok := tls[rule.Host]
+				r.Hosts = append(r.Hosts, party.RouteHost{Host: rule.Host, Secure: tlsAll || ok, SecretName: secret})
 			}
 			if rule.HTTP == nil {
 				continue
@@ -201,9 +207,5 @@ func isDefault(v *string, def string) bool { return v == nil || *v == def }
 
 // decodeSpec converts the "spec" field of an unstructured object into out.
 func decodeSpec(u *unstructured.Unstructured, out any) error {
-	spec, _, err := unstructured.NestedMap(u.Object, "spec")
-	if err != nil {
-		return err
-	}
-	return runtime.DefaultUnstructuredConverter.FromUnstructured(spec, out)
+	return decodeField(u, "spec", out)
 }

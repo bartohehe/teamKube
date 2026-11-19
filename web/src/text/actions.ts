@@ -1,4 +1,5 @@
 import type { ActionRecord } from '../app/actions';
+import { formatDate } from './format';
 import { ui } from './pl';
 
 const t = ui.actions;
@@ -16,15 +17,21 @@ function reason(r: ActionRecord): string {
   const rs = t.reasons;
   switch (r.error) {
     case 'forbidden':
-      return r.kind === 'revive'
-        ? rs.forbiddenPod(r.namespace)
-        : r.kind === 'restart'
-          ? rs.forbiddenRestart(r.namespace)
-          : rs.forbiddenDismiss(r.namespace);
+      switch (r.kind) {
+        case 'revive':
+          return rs.forbiddenPod(r.namespace);
+        case 'restart':
+          return rs.forbiddenRestart(r.namespace);
+        case 'dismiss':
+          return rs.forbiddenDismiss(r.namespace);
+        case 'renew':
+          return rs.forbiddenRenew(r.namespace);
+      }
+      break;
     case 'not_found':
-      return r.kind === 'revive' ? rs.podGone : rs.appGone;
+      return r.kind === 'revive' ? rs.podGone : r.kind === 'renew' ? rs.certGone : rs.appGone;
     case 'conflict':
-      return rs.conflict;
+      return r.kind === 'renew' ? rs.certConflict : rs.conflict;
     case 'no_workloads':
       return r.kind === 'restart' ? rs.noRestartable : rs.noWorkloads;
     case 'confirm_mismatch':
@@ -37,18 +44,27 @@ function reason(r: ActionRecord): string {
       return rs.badOrigin;
     case 'network':
       return rs.network;
+  }
+  return rs.unavailable;
+}
+
+function verb(r: ActionRecord): string {
+  switch (r.kind) {
+    case 'revive':
+      return t.verb.revive(r.pod ?? '');
+    case 'renew':
+      return t.verb.renew(r.host ?? '');
     default:
-      return rs.unavailable;
+      return t.verb[r.kind](r.appName);
   }
 }
 
 /** What the message window says about an action, at any stage. */
-export function actionMessage(r: ActionRecord): string {
+export function actionMessage(r: ActionRecord, now = new Date()): string {
   const pod = r.pod ?? '';
   if (r.status === 'failed') {
-    const verb = r.kind === 'revive' ? t.verb.revive(pod) : t.verb[r.kind](r.appName);
-    const partial = r.changed.length > 0 && r.kind !== 'revive' ? t.partial[r.kind](list(r.changed)) : '';
-    return t.failed(verb, reason(r)) + partial;
+    const partial = r.changed.length > 0 && (r.kind === 'restart' || r.kind === 'dismiss') ? t.partial[r.kind](list(r.changed)) : '';
+    return t.failed(verb(r), reason(r)) + partial;
   }
   const done = r.status === 'done';
   switch (r.kind) {
@@ -60,5 +76,8 @@ export function actionMessage(r: ActionRecord): string {
       return done ? t.restarted(r.appName) : t.restarting(r.appName);
     case 'dismiss':
       return done ? t.dismissed(r.appName, list(r.changed)) : t.dismissing(r.appName);
+    case 'renew':
+      if (!done) return t.renewing(r.host ?? '');
+      return t.renewed(r.host ?? '', r.certUntil ? formatDate(new Date(r.certUntil), now) : '');
   }
 }

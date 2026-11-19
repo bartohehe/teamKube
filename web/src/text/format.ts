@@ -84,7 +84,27 @@ export function formatSince(then: Date, now: Date): string {
   return `${timeWords.since} ${formatDuration(ms)}`;
 }
 
-const clockSeconds = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+/** Log time: "21:52" today, otherwise like formatAgo ("wczoraj"). */
+export function formatLogTime(then: Date, now: Date): string {
+  if (calendarDays(then, now) === 0) return clock.format(then);
+  return formatAgo(then, now);
+}
+
+const dayMonth = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long' });
+const dayMonthYear = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** A date: "14 stycznia", with the year only when it is not this year. */
+export function formatDate(d: Date, now: Date): string {
+  return d.getFullYear() === now.getFullYear() ? dayMonth.format(d) : dayMonthYear.format(d);
+}
+
+/** Whole days until a moment, rounded up: 5.2 days -> "6 dni". */
+export function formatDaysUntil(then: Date, now: Date): string {
+  const days = Math.max(1, Math.ceil((then.getTime() - now.getTime()) / DAY));
+  return units.day.format(days);
+}
+
+const clockSeconds =new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** Log line time: "21:52:04". */
 export function formatClock(d: Date): string {

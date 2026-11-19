@@ -18,7 +18,9 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/bartohehe/teamkube/internal/audit"
@@ -32,6 +34,8 @@ type Cache interface {
 	Pod(namespace, name string) (*corev1.Pod, error)
 	// Workloads returns the workloads of the character namespace/key.
 	Workloads(namespace, key string) ([]party.Workload, error)
+	// Certificate returns a cert-manager Certificate.
+	Certificate(namespace, name string) (*unstructured.Unstructured, error)
 }
 
 // ErrNotReady means the cluster connection is not established yet.
@@ -85,17 +89,18 @@ const fieldManager = "teamkube"
 // Service runs actions.
 type Service struct {
 	client kubernetes.Interface
+	dyn    dynamic.Interface
 	cache  Cache
 	audit  *audit.Log
 	now    func() time.Time
 }
 
-// New returns a Service. now may be nil (time.Now).
-func New(client kubernetes.Interface, cache Cache, log *audit.Log, now func() time.Time) *Service {
+// New returns a Service. dyn (for cert-manager) and now may be nil.
+func New(client kubernetes.Interface, dyn dynamic.Interface, cache Cache, log *audit.Log, now func() time.Time) *Service {
 	if now == nil {
 		now = time.Now
 	}
-	return &Service{client: client, cache: cache, audit: log, now: now}
+	return &Service{client: client, dyn: dyn, cache: cache, audit: log, now: now}
 }
 
 // Revive deletes a pod so that its controller creates a new one.

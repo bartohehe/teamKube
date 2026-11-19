@@ -323,3 +323,199 @@
 .hero__commands {
   gap: var(--space-xs);
 }
+
+/* Obóz */
+
+.camp {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--hero-section-column), 100%), 1fr));
+  gap: var(--space-3xl);
+}
+
+.camp__node {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  padding: var(--space-xl);
+  border-radius: var(--radius-row);
+  background: var(--color-hover);
+}
+
+.camp__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xl);
+}
+
+.camp__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.camp__name {
+  font: var(--type-camp-name);
+}
+
+.camp__model {
+  color: var(--color-text-soft);
+}
+
+.camp__free {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-ml);
+  padding: var(--pad-window);
+  border: var(--border-free-slot);
+  border-radius: var(--radius-row);
+}
+
+.camp__free-text {
+  color: var(--color-text-soft);
+}
+
+/* The camp drawing: a small server with a status light. */
+.camp-icon {
+  flex: none;
+  width: var(--camp-icon);
+  height: var(--camp-icon);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-s);
+  padding: 0 var(--space-l);
+  border-radius: var(--radius-portrait);
+  background: var(--color-camp);
+  box-shadow: var(--shadow-portrait);
+}
+
+.camp-icon__bar {
+  height: var(--camp-icon-bar);
+  border-radius: var(--radius-bar);
+  background: var(--color-on-light);
+}
+
+.camp-icon__light {
+  align-self: flex-end;
+  width: var(--camp-icon-light);
+  height: var(--camp-icon-light);
+  border-radius: var(--radius-bar);
+  background: var(--color-hp-full);
+}
+
+.camp-icon--down .camp-icon__light {
+  background: var(--color-hp-low);
+}
+
+.stat--camp {
+  grid-template-columns: var(--camp-label-width) minmax(0, 1fr);
+}
+
+.stat--camp .stat__text {
+  grid-column: 2;
+}
+
+.danger-text {
+  font: var(--type-meta);
+  color: var(--color-danger);
+}
+
+/* Rows of Zaplecze, Mapa and Dziennik */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-m) var(--space-2xl);
+  padding: var(--space-l) var(--space-xs);
+  border-bottom: var(--border-row);
+}
+
+.row__name {
+  flex: 1 1 var(--row-name);
+  min-width: 0;
+}
+
+.row__meta {
+  min-width: var(--row-meta);
+  font: var(--type-meta);
+  color: var(--color-text-muted);
+}
+
+/* Mapa */
+
+.place__host {
+  flex: 1 1 var(--place-host);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.place__app {
+  flex: 0 0 var(--place-app);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: var(--type-label);
+  cursor: pointer;
+}
+
+.place__app--none {
+  font: var(--type-meta);
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.place__cert {
+  flex: 1 1 var(--place-cert);
+  display: flex;
+  align-items: center;
+  gap: var(--space-ml);
+}
+
+.place__action {
+  flex: 0 0 auto;
+  min-width: var(--place-action);
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Dziennik */
+
+.log-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log-entry {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.log-entry__time {
+  flex: 0 0 var(--log-time-width);
+  font: var(--type-label);
+  color: var(--color-text-muted);
+}
+
+.log-entry__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.log-entry__text--failed {
+  color: var(--color-danger);
+}
+
+.log-entry__text--pending {
+  color: var(--color-cursor);
+}
+
+.log-entry__detail {
+  font: var(--type-mono-small);
+  color: var(--color-text-muted);
+}

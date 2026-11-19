@@ -18,6 +18,7 @@ import (
 	appslisters "k8s.io/client-go/listers/apps/v1"
 	batchlisters "k8s.io/client-go/listers/batch/v1"
 	corelisters "k8s.io/client-go/listers/core/v1"
+	eventslisters "k8s.io/client-go/listers/events/v1"
 	networkinglisters "k8s.io/client-go/listers/networking/v1"
 	"k8s.io/client-go/tools/cache"
 	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
@@ -30,6 +31,8 @@ import (
 var (
 	httpRoutesGVR = schema.GroupVersionResource{Group: "gateway.networking.k8s.io", Version: "v1", Resource: "httproutes"}
 	gatewaysGVR   = schema.GroupVersionResource{Group: "gateway.networking.k8s.io", Version: "v1", Resource: "gateways"}
+	// CertificatesGVR is cert-manager's Certificate, also read dynamically.
+	CertificatesGVR = schema.GroupVersionResource{Group: "cert-manager.io", Version: "v1", Resource: "certificates"}
 )
 
 // Cluster watches the API server and serves its state from memory.
@@ -38,21 +41,25 @@ var (
 // copy of every object (the cache). Listers read from that cache, so
 // building a snapshot never calls the API server.
 type Cluster struct {
-	log        *slog.Logger
-	caps       party.Capabilities
-	client     kubernetes.Interface
-	podMetrics PodMetricsFunc
+	log         *slog.Logger
+	caps        party.Capabilities
+	client      kubernetes.Interface
+	podMetrics  PodMetricsFunc
+	nodeMetrics NodeMetricsFunc
+	nodeStats   NodeStatsFunc
 
 	factory    informers.SharedInformerFactory
-	dynFactory dynamicinformer.DynamicSharedInformerFactory // nil without Gateway API
+	dynFactory dynamicinformer.DynamicSharedInformerFactory // nil without Gateway API and cert-manager
 
 	synced  atomic.Bool
 	changes chan struct{}
 
 	// usage is replaced as a whole by the metrics poller, never modified
 	// in place, so readers may keep the map after unlocking.
-	usageMu sync.RWMutex
-	usage   map[string]party.Usage
+	usageMu   sync.RWMutex
+	usage     map[string]party.Usage
+	nodeUsage map[string]party.Usage
+	nodeDisk  map[string]party.Disk
 
 	namespaces  corelisters.NamespaceLister
 	nodes       corelisters.NodeLister
@@ -66,9 +73,18 @@ type Cluster struct {
 	cronJobs    batchlisters.CronJobLister
 	ingresses   networkinglisters.IngressLister
 	claims      corelisters.PersistentVolumeClaimLister
+	events      eventslisters.EventLister
 	httpRoutes  cache.GenericLister
 	gateways    cache.GenericLister
+	certs       cache.GenericLister
 }
+
+// NodeMetricsFunc lists node usage from metrics.k8s.io.
+type NodeMetricsFunc func(ctx context.Context) (*metricsv1beta1.NodeMetricsList, error)
+
+// NodeStatsFunc returns the kubelet's /stats/summary of a node, fetched
+// through the API server proxy (nodes/{name}/proxy/stats/summary).
+type NodeStatsFunc func(ctx context.Context, node string) ([]byte, error)
 
 // PodMetricsFunc lists pod usage from metrics.k8s.io. The metrics API has
 // no watch, so the cluster polls it.
@@ -84,8 +100,11 @@ type Options struct {
 	Client kubernetes.Interface
 	// Dynamic reads Gateway API objects; may be nil without Gateway API.
 	Dynamic dynamic.Interface
-	// PodMetrics is used when Capabilities.Metrics is true.
-	PodMetrics   PodMetricsFunc
+	// PodMetrics and NodeMetrics are used when Capabilities.Metrics is true.
+	PodMetrics  PodMetricsFunc
+	NodeMetrics NodeMetricsFunc
+	// NodeStats reads node disk usage; nil disables it.
+	NodeStats    NodeStatsFunc
 	Capabilities party.Capabilities
 }
 
@@ -96,10 +115,12 @@ func New(opts Options) (*Cluster, error) {
 		caps.Metrics = false
 	}
 	c := &Cluster{
-		log:        opts.Log,
-		caps:       caps,
-		client:     client,
-		podMetrics: opts.PodMetrics,
+		log:         opts.Log,
+		caps:        caps,
+		client:      client,
+		podMetrics:  opts.PodMetrics,
+		nodeMetrics: opts.NodeMetrics,
+		nodeStats:   opts.NodeStats,
 		// Buffer of one: many events in a row collapse into one pending
 		// "something changed" signal.
 		changes: make(chan struct{}, 1),
@@ -120,6 +141,7 @@ func New(opts Options) (*Cluster, error) {
 	c.cronJobs = f.Batch().V1().CronJobs().Lister()
 	c.ingresses = f.Networking().V1().Ingresses().Lister()
 	c.claims = f.Core().V1().PersistentVolumeClaims().Lister()
+	c.events = f.Events().V1().Events().Lister()
 
 	shared := []cache.SharedIndexInformer{
 		f.Core().V1().Namespaces().Informer(),
@@ -134,15 +156,24 @@ func New(opts Options) (*Cluster, error) {
 		f.Batch().V1().CronJobs().Informer(),
 		f.Networking().V1().Ingresses().Informer(),
 		f.Core().V1().PersistentVolumeClaims().Informer(),
+		f.Events().V1().Events().Informer(),
 	}
 
-	if caps.GatewayAPI && dyn != nil {
+	if dyn != nil && (caps.GatewayAPI || caps.CertManager) {
 		c.dynFactory = dynamicinformer.NewDynamicSharedInformerFactory(dyn, 0)
+	}
+	if caps.GatewayAPI && c.dynFactory != nil {
 		routes := c.dynFactory.ForResource(httpRoutesGVR)
 		gateways := c.dynFactory.ForResource(gatewaysGVR)
 		c.httpRoutes, c.gateways = routes.Lister(), gateways.Lister()
 		shared = append(shared, routes.Informer(), gateways.Informer())
 	}
+	if caps.CertManager && c.dynFactory != nil {
+		certs := c.dynFactory.ForResource(CertificatesGVR)
+		c.certs = certs.Lister()
+		shared = append(shared, certs.Informer())
+	}
+	c.caps.CertManager = c.certs != nil
 
 	handler := cache.ResourceEventHandlerFuncs{
 		AddFunc:    func(any) { c.notify() },
@@ -166,6 +197,9 @@ func (c *Cluster) Start(ctx context.Context) {
 	}
 	if c.caps.Metrics {
 		go c.pollMetrics(ctx)
+	}
+	if c.nodeStats != nil {
+		go c.pollDisk(ctx)
 	}
 
 	go func() {
@@ -264,13 +298,28 @@ func (c *Cluster) Input(now time.Time, troubleAfter time.Duration) (party.Input,
 	if in.Claims, err = c.claims.List(all); err != nil {
 		return in, err
 	}
+	c.usageMu.RLock()
 	if c.caps.Metrics {
-		c.usageMu.RLock()
-		in.Usage = c.usage
-		c.usageMu.RUnlock()
+		in.Usage, in.NodeUsage = c.usage, c.nodeUsage
 		if in.Usage == nil {
 			in.Usage = map[string]party.Usage{}
 		}
+	}
+	in.NodeDisk = c.nodeDisk
+	c.usageMu.RUnlock()
+
+	events, err := c.events.List(all)
+	if err != nil {
+		return in, err
+	}
+	in.Events = convertEvents(events)
+
+	if c.certs != nil {
+		certs, err := c.certs.List(all)
+		if err != nil {
+			return in, err
+		}
+		in.Certificates = certificates(certs, c.log)
 	}
 
 	if c.httpRoutes != nil {

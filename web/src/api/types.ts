@@ -117,4 +117,84 @@ export interface Snapshot {
   apps: App[];
   system: Pod[];
   capabilities: Capabilities;
+  nodes: NodeView[];
+  places: Place[];
+  /** Dziennik, newest first. */
+  log: LogEntry[];
+}
+
+/** A node: one camp. */
+export interface NodeView {
+  name: string;
+  ready: boolean;
+  /** When Ready last changed (RFC 3339). */
+  since: string | null;
+  model: string;
+  /** CPU millicores and memory bytes against allocatable; disk bytes. */
+  cpu: Resource | null;
+  memory: Resource | null;
+  disk: Resource | null;
+  pods: { used: number; capacity: number };
+}
+
+export type CertState = 'valid' | 'expiring' | 'expired' | 'failing' | 'pending';
+
+export interface CertView {
+  namespace: string;
+  name: string;
+  notAfter: string | null;
+  state: CertState;
+  /** Reason of the Ready condition, e.g. "Failed". */
+  reason: string;
+}
+
+/** An address on the map. */
+export interface Place {
+  host: string;
+  url: string;
+  secure: boolean;
+  /** Empty when no character owns the address. */
+  appId: string;
+  appName: string;
+  initials: string;
+  colorIndex: number | null;
+  certificate: CertView | null;
+}
+
+export type LogKind =
+  | 'promoted'
+  | 'renewed'
+  | 'crashed'
+  | 'noEquipment'
+  | 'rising'
+  | 'noRoom'
+  | 'unhealthy'
+  | 'nodeReady'
+  | 'nodeNotReady'
+  | 'nodeJoined'
+  | 'nodeRebooted'
+  | 'certIssued'
+  | 'warning'
+  | 'action';
+
+/** One line of the Dziennik. See internal/party/log.go. */
+export interface LogEntry {
+  at: string;
+  kind: LogKind;
+  severity: Severity | 'ok';
+  appId: string;
+  appName: string;
+  initials: string;
+  colorIndex: number | null;
+  node: string;
+  /** "pod/name", "deployment/name", ... */
+  object: string;
+  reason: string;
+  note: string;
+  count: number;
+  level: string;
+  /** For panel actions: revive, restart, dismiss, renew. */
+  action: string;
+  error: string;
+  changed: string[];
 }

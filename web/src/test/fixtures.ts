@@ -44,12 +44,16 @@ export function makeApp(name: string, pods: Pod[], over: Partial<App> = {}): App
   };
 }
 
-export function makeSnapshot(apps: App[], system: Pod[] = []): Snapshot {
+export function makeSnapshot(apps: App[], system: Pod[] = [], over: Partial<Snapshot> = {}): Snapshot {
   return {
     journey: { since: null, nodes: 1, apps: apps.length, pods: 0, trouble: 0 },
     apps,
     system,
     capabilities: { metrics: false, gatewayApi: false, certManager: false },
+    nodes: [],
+    places: [],
+    log: [],
+    ...over,
   };
 }
 

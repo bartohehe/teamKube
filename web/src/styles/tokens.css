@@ -140,6 +140,22 @@
   /* Prototype: 220 px. Taller here because a real tail is 500 lines. */
   --log-max-height: 320px;
 
+  /* Camp, map and log screens (prototype) */
+  --camp-icon: 76px;
+  --camp-icon-bar: 8px;
+  --camp-icon-light: 10px;
+  --camp-label-width: 112px;
+  --type-camp-name: 600 30px/36px var(--font-pixel);
+  --border-row: 2px dashed var(--color-select);
+  --border-free-slot: 3px dashed var(--color-window-outline);
+  --log-time-width: 96px;
+  --place-host: 200px;
+  --place-app: 160px;
+  --place-cert: 220px;
+  --place-action: 170px;
+  --row-name: 280px;
+  --row-meta: 150px;
+
   /* Rows and dialogs */
   --radius-row: 8px; /* prototype */
   --dialog-width: 540px;

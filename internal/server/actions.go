@@ -18,6 +18,7 @@ type Actions interface {
 	Revive(ctx context.Context, actor, namespace, name string, allowOrphan bool) (actions.Result, error)
 	Restart(ctx context.Context, actor, namespace, key string) (actions.Result, error)
 	Dismiss(ctx context.Context, actor, namespace, key, confirm string) (actions.Result, error)
+	Renew(ctx context.Context, actor, namespace, name string) (actions.Result, error)
 }
 
 // Request guard error codes.
@@ -156,5 +157,16 @@ func (a *api) handleDismiss(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := a.actions.Dismiss(r.Context(), actor(r), r.PathValue("namespace"), r.PathValue("key"), body.Confirm)
+	a.writeAction(w, res, err)
+}
+
+// handleRenew: POST /api/certificates/{namespace}/{name}/renew {}
+func (a *api) handleRenew(w http.ResponseWriter, r *http.Request) {
+	var body struct{}
+	if err := decodeBody(r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, codeBadRequest)
+		return
+	}
+	res, err := a.actions.Renew(r.Context(), actor(r), r.PathValue("namespace"), r.PathValue("name"))
 	a.writeAction(w, res, err)
 }
