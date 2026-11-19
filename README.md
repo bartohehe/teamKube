@@ -102,7 +102,7 @@ The same commands work on macOS and Linux.
 ## Deploying to the cluster
 
 Images are published to `ghcr.io/bartohehe/teamkube` for every version tag
-(`git tag v0.4.0; git push --tags`), for amd64 and arm64. Manifests are in
+(`git tag v0.6.0; git push --tags`), for amd64 and arm64. Manifests are in
 `deploy/` (Kustomize).
 
 GitHub creates the package as **private**, so the cluster cannot pull it
@@ -126,7 +126,7 @@ kubectl -n teamkube rollout status deployment/teamkube
 ```
 
 Pin a version instead of `latest` in `deploy/kustomization.yaml`
-(`newTag: 0.4.0`; git tag `v0.4.0` publishes image tag `0.4.0`). To try it before setting up access:
+(`newTag: 0.6.0`; git tag `v0.6.0` publishes image tag `0.6.0`). To try it before setting up access:
 
 ```powershell
 kubectl -n teamkube port-forward svc/teamkube 8080:80
