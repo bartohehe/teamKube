@@ -1,3 +1,5 @@
+import { reportUnauthorized } from './session';
+
 /** Calls to the action endpoints (POST, JSON). See internal/server/actions.go. */
 
 export interface ActionResult {
@@ -31,6 +33,7 @@ async function post(url: string, body: object): Promise<ActionResult> {
     throw new ActionError('network');
   }
   const data = (await res.json().catch(() => ({}))) as Partial<ActionResult> & { error?: string };
+  if (res.status === 401) reportUnauthorized();
   if (!res.ok) throw new ActionError(data.error ?? 'unavailable', data.changed ?? []);
   return { at: data.at ?? '', changed: data.changed ?? [] };
 }

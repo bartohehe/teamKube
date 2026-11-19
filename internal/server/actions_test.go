@@ -101,7 +101,7 @@ func TestActionEndpoints(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fa := &fakeActions{err: tt.err}
-			h := New(Options{Logger: discard, UI: fstest.MapFS{}, Snapshots: live.NewHub(), Actions: fa})
+			h := New(Options{Auth: allowAll{}, Logger: discard, UI: fstest.MapFS{}, Snapshots: live.NewHub(), Actions: fa})
 
 			method := tt.method
 			if method == "" {

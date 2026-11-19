@@ -5,10 +5,11 @@ interface MainMenuProps {
   current: Screen;
   /** Subtitle under each entry; screens without one show only the title. */
   subtitles: Partial<Record<Screen, string>>;
+  onLogout: () => void;
 }
 
 /** Main menu: one command per screen, the active one marked with ▶. */
-export function MainMenu({ current, subtitles }: MainMenuProps) {
+export function MainMenu({ current, subtitles, onLogout }: MainMenuProps) {
   return (
     <nav className="window menu" aria-label={ui.menu.label}>
       {SCREENS.map((screen) => {
@@ -25,6 +26,10 @@ export function MainMenu({ current, subtitles }: MainMenuProps) {
           </a>
         );
       })}
+      <button type="button" className="cmd menu__logout" onClick={onLogout}>
+        <span className="cmd__title">{ui.logout.title}</span>
+        <span className="cmd__sub">{ui.logout.sub}</span>
+      </button>
     </nav>
   );
 }

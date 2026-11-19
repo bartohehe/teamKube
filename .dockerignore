@@ -1,0 +1,12 @@
+# Only what the Dockerfile copies matters; keep the build context small.
+.git
+.github
+.task
+.env
+bin
+docs
+PROMPT.md
+deploy
+web/node_modules
+web/dist/*
+!web/dist/.gitkeep

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { checkSession, reportUnauthorized } from './session';
 import type { Snapshot } from './types';
 
 export const snapshotKey = ['snapshot'] as const;
@@ -12,6 +13,10 @@ class NotReadyError extends Error {}
 
 async function fetchSnapshot(): Promise<Snapshot> {
   const res = await fetch('/api/snapshot', { headers: { Accept: 'application/json' } });
+  if (res.status === 401) {
+    reportUnauthorized();
+    throw new Error('unauthorized');
+  }
   if (res.status === 503) throw new NotReadyError('syncing');
   if (!res.ok) throw new Error(`snapshot: HTTP ${res.status}`);
   return (await res.json()) as Snapshot;
@@ -59,6 +64,8 @@ export function useLiveSnapshot(onSnapshot?: (s: Snapshot) => void): { snapshot:
         // EventSource retries by itself after a dropped connection, but
         // gives up for good on an HTTP error; then we start a new one.
         if (source?.readyState === EventSource.CLOSED && !closed) {
+          // A 401 also closes the stream for good; find out if that was it.
+          void checkSession();
           source.close();
           timer = setTimeout(connect, RECONNECT_MS);
         }

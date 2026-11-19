@@ -17,8 +17,12 @@ import { actionMessage } from './text/actions';
 import { count } from './text/format';
 import { nouns, ui } from './text/pl';
 
+interface AppProps {
+  onLogout: () => void;
+}
+
 /** The fixed frame: screen window, main menu, "W drodze" and messages. */
-export function App() {
+export function App({ onLogout }: AppProps) {
   const { route, visit } = useRoute();
   const actions = useActions(visit);
   const { snapshot, status } = useLiveSnapshot(actions.onSnapshot);
@@ -35,7 +39,7 @@ export function App() {
         <div className="frame">
           <main className="window screen">{renderScreen(route, snapshot, now)}</main>
           <aside className="aside">
-            <MainMenu current={menuScreen(route)} subtitles={menuSubtitles(snapshot)} />
+            <MainMenu current={menuScreen(route)} subtitles={menuSubtitles(snapshot)} onLogout={onLogout} />
             <JourneyPanel
               uptimeMs={journey?.since ? now.getTime() - new Date(journey.since).getTime() : null}
               apps={journey?.apps ?? null}

@@ -141,7 +141,7 @@ func TestPodLogsStream(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			srv := httptest.NewServer(New(Options{Logger: discard, UI: fstest.MapFS{}, Snapshots: live.NewHub(), Logs: tt.logs}))
+			srv := httptest.NewServer(New(Options{Auth: allowAll{}, Logger: discard, UI: fstest.MapFS{}, Snapshots: live.NewHub(), Logs: tt.logs}))
 			defer srv.Close()
 
 			got := readEvents(t, srv.URL+"/api/pods/logiq/api-0/logs"+tt.query)

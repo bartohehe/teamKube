@@ -16,6 +16,9 @@ type Config struct {
 	// TroubleAfter is how long a pod may stay starting before it counts
 	// as trouble ("Kłopoty").
 	TroubleAfter time.Duration
+	// PasswordHash is the argon2id hash of the panel password. Required:
+	// the panel never runs without login.
+	PasswordHash string
 }
 
 // Environment variable names.
@@ -23,6 +26,7 @@ const (
 	EnvAddr         = "TEAMKUBE_ADDR"
 	EnvLogLevel     = "TEAMKUBE_LOG_LEVEL"
 	EnvTroubleAfter = "TEAMKUBE_TROUBLE_AFTER"
+	EnvPasswordHash = "TEAMKUBE_PASSWORD_HASH"
 )
 
 // Defaults used when a variable is empty or unset.
@@ -65,6 +69,11 @@ func FromEnv(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("%s: must be positive, got %s", EnvTroubleAfter, v)
 		}
 		cfg.TroubleAfter = d
+	}
+
+	cfg.PasswordHash = getenv(EnvPasswordHash)
+	if cfg.PasswordHash == "" {
+		return Config{}, fmt.Errorf("%s is required; create one with: teamkube hash-password", EnvPasswordHash)
 	}
 
 	return cfg, nil

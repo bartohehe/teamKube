@@ -1,0 +1,26 @@
+# Example Ingress. The panel must stay reachable only from your network or
+# VPN; see README ("Access from outside"). Fill in the host and TLS for
+# your ingress controller, then add this file to kustomization.yaml.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: teamkube
+  namespace: teamkube
+  # annotations:
+  #   cert-manager.io/cluster-issuer: home-ca
+spec:
+  # ingressClassName: nginx
+  rules:
+    - # host: druzyna.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: teamkube
+                port:
+                  name: http
+  # tls:
+  #   - hosts: [druzyna.home.arpa]
+  #     secretName: teamkube-tls

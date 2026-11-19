@@ -61,7 +61,7 @@ func TestRoutes(t *testing.T) {
 			if hub == nil {
 				hub = synced
 			}
-			h := New(Options{Logger: discard, UI: ui, Snapshots: hub})
+			h := New(Options{Auth: allowAll{}, Logger: discard, UI: ui, Snapshots: hub})
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, nil))
 
@@ -84,7 +84,7 @@ func TestStream(t *testing.T) {
 	hub := live.NewHub()
 	hub.Publish([]byte(`{"v":1}`))
 
-	srv := httptest.NewServer(New(Options{Logger: discard, UI: fstest.MapFS{}, Snapshots: hub, Heartbeat: 20 * time.Millisecond}))
+	srv := httptest.NewServer(New(Options{Auth: allowAll{}, Logger: discard, UI: fstest.MapFS{}, Snapshots: hub, Heartbeat: 20 * time.Millisecond}))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -133,3 +133,10 @@ func TestStream(t *testing.T) {
 		}
 	}
 }
+
+// allowAll treats every request as logged in, for tests of other handlers.
+type allowAll struct{}
+
+func (allowAll) Login(string, string) (string, error) { return "token", nil }
+func (allowAll) Valid(string) bool                    { return true }
+func (allowAll) Logout(string)                        {}

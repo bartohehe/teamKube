@@ -75,8 +75,14 @@ internal/cluster/    kubeconfig / in-cluster config, API discovery,
 internal/live/       Hub (current snapshot + SSE subscribers), debounced Run
 internal/actions/    Wskrześ, Odnów siły, Odpraw: cache check, API call, audit
 internal/audit/      audit ring (200 newest) + structured log lines
-internal/server/     routes, handlers (snapshot, stream, logs, actions,
-                     health), write guard, static UI
+internal/auth/       argon2id password, in-memory sessions, login limiter
+internal/server/     routes, handlers (session, login, snapshot, stream, logs,
+                     actions, health), session guard, write guard,
+                     security headers, static UI
+cmd/teamkube/hashpassword.go  `teamkube hash-password` subcommand
+deploy/              Kustomize: namespace, SA, RBAC, Deployment, Service,
+                     example Ingress
+Dockerfile           node build -> go build -> distroless static:nonroot
 web/                 Vite + React app (own package.json)
 web/src/api/         snapshot types (mirror party/types.go), live hook,
                      pod log stream hook
@@ -92,9 +98,6 @@ web/src/test/        fixtures for tests
 web/src/components/  shared UI pieces
 web/src/screens/     one file per screen
 ```
-
-Planned packages (add when the milestone needs them): `internal/auth`,
-`deploy/`.
 
 **npm lock file on Windows:** `npm install <pkg>` on Windows drops the
 optional `@emnapi/*` entries Linux needs, and `npm ci` then fails in CI.
@@ -138,6 +141,23 @@ that `node_modules/@emnapi/core` is in `package-lock.json`.
   Deployments, StatefulSets, DaemonSets and CronJobs (Background
   propagation); PVCs, Secrets, ConfigMaps and the namespace stay. Errors are
   `{error: code, changed: [...]}`. Every call, failed or not, is audited.
+- **Login:** one password; `TEAMKUBE_PASSWORD_HASH` (argon2id PHC string,
+  required, validated at start-up) comes from Secret `teamkube-auth`.
+  Sessions: 32 random bytes in cookie `teamkube_session` (HttpOnly, Secure,
+  SameSite=Strict), stored in memory by SHA-256, 24 h idle / 7 days max,
+  lost on restart. 5 failures per address per 15 min, then 429 with
+  Retry-After; one argon2 check at a time (64 MiB each). Open without a
+  session: `/healthz`, `/readyz`, `GET /api/session`, `POST /api/login`,
+  `POST /api/logout`, static files. The frontend (`Root.tsx`) mounts the
+  panel only with a session; any 401 fires `teamkube:unauthorized` and
+  shows the login screen ("Sesja wygasła").
+- **TLS:** the panel speaks plain HTTP; TLS is terminated in front of it
+  (Ingress + cert-manager, or Tailscale Serve). Secure cookies still work
+  on `http://localhost` for development. Never exposed to the internet:
+  access from outside goes through a VPN (README).
+- **Security headers:** CSP (self only, inline styles allowed for bar
+  widths), `frame-ancestors 'none'` / `X-Frame-Options: DENY` against
+  clickjacking, nosniff, no referrer.
 - **Write guard (CSRF):** every POST needs `Content-Type: application/json`
   and, when the browser sends `Origin`, its host must equal the request
   Host. Added in milestone 3 because actions exist from then on.
@@ -195,7 +215,11 @@ task run        # build and run the single binary on :8080
 task check      # golangci-lint, ESLint, tsc, go test, Vitest (same as CI)
 ```
 
-Environment: `TEAMKUBE_ADDR` (default `:8080`), `TEAMKUBE_LOG_LEVEL`
+Local settings go in `.env` (git-ignored, loaded by Task; see
+`.env.example`); `task hash-password` makes the hash. Values in single
+quotes, because the hash contains `$`.
+
+Environment: `TEAMKUBE_PASSWORD_HASH` (required), `TEAMKUBE_ADDR` (default `:8080`), `TEAMKUBE_LOG_LEVEL`
 (`debug|info|warn|error`), `TEAMKUBE_TROUBLE_AFTER` (default `3m`),
 `KUBECONFIG`.
 
@@ -221,6 +245,7 @@ Environment: `TEAMKUBE_ADDR` (default `:8080`), `TEAMKUBE_LOG_LEVEL`
    **Done** (tested with the fake clientset only). Odnów ochronę comes with
    the map in milestone 5; the audit ring is shown in Dziennik there too.
 4. First deployment (not earlier): login, RBAC, Dockerfile, manifests, image
-   build on tag in CI.
+   build on tag in CI. **Done.** Image built on every push, pushed to
+   GHCR on `v*` tags (amd64, arm64). Not yet deployed to the real cluster.
 5. Camp, Map, Log screens.
 6. Mobile view per `DruzynaTelefon.dc.html`.

@@ -12,6 +12,7 @@ type api struct {
 	snapshots Snapshots
 	logs      LogSource
 	actions   Actions
+	auth      Authenticator
 	heartbeat time.Duration
 }
 

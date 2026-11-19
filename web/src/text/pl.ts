@@ -103,6 +103,27 @@ export const ui = {
     hpLabel: (ready: number, total: number, podGenitive: string) => `HP: ${ready} z ${total} ${podGenitive} działa`,
   },
 
+  login: {
+    title: 'Drużyna',
+    intro: 'Panel klastra jest zamknięty. Podaj hasło, żeby wejść.',
+    password: 'Hasło',
+    submit: 'Zaloguj się',
+    submitSub: 'Sesja trwa do tygodnia, dopóki z niej korzystasz',
+    idle: 'Panel czeka na hasło.',
+    checking: 'Sprawdzam hasło.',
+    badPassword: 'Złe hasło. Spróbuj jeszcze raz.',
+    tooMany: (wait: string) => `Za dużo nieudanych prób. Spróbuj ponownie za ${wait}.`,
+    network: 'Brak połączenia z panelem. Sprawdź, czy działa, i spróbuj jeszcze raz.',
+    other: 'Panel nie przyjął logowania. Spróbuj za chwilę.',
+    connecting: 'Łączę się z panelem.',
+    expired: 'Sesja wygasła. Zaloguj się ponownie.',
+  },
+
+  logout: {
+    title: 'Wyloguj się',
+    sub: 'Kończy sesję w tej przeglądarce',
+  },
+
   /** Commands, dialogs and their results (DESIGN.md, "Słownik"). */
   actions: {
     commands: 'Polecenia',

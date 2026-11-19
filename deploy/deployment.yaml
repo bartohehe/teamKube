@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: teamkube
+  namespace: teamkube
+  labels:
+    app.kubernetes.io/name: teamkube
+spec:
+  # One replica: sessions and the audit log live in process memory.
+  replicas: 1
+  # Recreate: never two panels at once, so a session is never split
+  # between an old and a new pod during an update.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: teamkube
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: teamkube
+    spec:
+      serviceAccountName: teamkube
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: teamkube
+          image: ghcr.io/bartohehe/teamkube
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: TEAMKUBE_ADDR
+              value: ":8080"
+            - name: TEAMKUBE_PASSWORD_HASH
+              valueFrom:
+                secretKeyRef:
+                  # Create it yourself, see README ("Deploying").
+                  name: teamkube-auth
+                  key: password-hash
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          # /healthz never touches the cluster, so a slow API server does
+          # not get the panel restarted. /readyz waits for the caches.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              # A login check alone takes 64 MiB (argon2id).
+              memory: 256Mi

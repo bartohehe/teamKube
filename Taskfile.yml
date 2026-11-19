@@ -7,8 +7,15 @@
 # and run `task` to list everything below.
 version: '3'
 
+# Local settings for task dev / task run, e.g. TEAMKUBE_PASSWORD_HASH.
+# Copy .env.example to .env (git-ignored). Values in single quotes are taken
+# literally, which the $ signs of an argon2id hash need.
+dotenv: ['.env']
+
 vars:
   BIN: bin/teamkube{{exeExt}}
+  VERSION:
+    sh: git describe --tags --always --dirty
 
 tasks:
   default:
@@ -41,7 +48,13 @@ tasks:
     desc: Build the single binary with the frontend embedded (bin/teamkube)
     deps: [web:build]
     cmds:
-      - go build -trimpath -o {{.BIN}} ./cmd/teamkube
+      - go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o {{.BIN}} ./cmd/teamkube
+
+  hash-password:
+    desc: Create the argon2id hash for TEAMKUBE_PASSWORD_HASH (asks for the password)
+    interactive: true
+    cmds:
+      - go run ./cmd/teamkube hash-password
 
   run:
     desc: Build and run the single binary

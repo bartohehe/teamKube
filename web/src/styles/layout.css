@@ -109,3 +109,31 @@
   font: var(--type-command);
   color: var(--color-cursor);
 }
+
+/* Logout sits below the screens, apart from them. */
+.menu__logout {
+  margin-top: var(--space-m);
+  border-top: var(--border-control) dashed var(--color-window-outline);
+  border-radius: 0 0 var(--radius-command) var(--radius-command);
+}
+
+/* Login screen */
+
+.login {
+  width: var(--dialog-width);
+  max-width: 100%;
+  padding: var(--pad-window);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+}
+
+.login__intro {
+  color: var(--color-text-soft);
+}
+
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+}

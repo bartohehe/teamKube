@@ -22,7 +22,7 @@ import './styles/components.css';
 import './styles/layout.css';
 import './styles/screens.css';
 
-import { App } from './App';
+import { Root } from './Root';
 
 const queryClient = new QueryClient();
 
@@ -32,7 +32,7 @@ if (!root) throw new Error('#root element missing from index.html');
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      <Root />
     </QueryClientProvider>
   </StrictMode>,
 );

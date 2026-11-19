@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { checkSession } from './session';
 
 export interface LogEntry {
   /** RFC 3339 time from the kubelet, or "" when the line had none. */
@@ -76,6 +77,7 @@ export function usePodLog(url: string): PodLog {
       // A dropped connection is retried by EventSource itself. An HTTP
       // error closes it for good.
       if (source.readyState === EventSource.CLOSED) {
+        void checkSession();
         setLog((prev) => (prev.status === 'ended' ? prev : { ...prev, status: 'failed', error: 'unavailable' }));
       }
     };

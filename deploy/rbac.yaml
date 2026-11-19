@@ -1,0 +1,69 @@
+# Only what the panel uses. Note what is missing on purpose: Secrets (the
+# panel counts them from pod specs and never reads them), ConfigMaps, and
+# any create/update outside the listed actions.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: teamkube
+rules:
+  # Read everything the informers watch.
+  - apiGroups: [""]
+    resources: [namespaces, nodes, pods, services, persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets, replicasets, controllerrevisions]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  - apiGroups: [events.k8s.io]
+    resources: [events]
+    verbs: [get, list, watch]
+  # Optional APIs; harmless when they are not installed.
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes, gateways]
+    verbs: [get, list, watch]
+  - apiGroups: [cert-manager.io]
+    resources: [certificates]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods, nodes]
+    verbs: [get, list]
+
+  # Pod logs and node disk stats (stats/summary through the API server).
+  - apiGroups: [""]
+    resources: [pods/log, nodes/proxy]
+    verbs: [get]
+
+  # Wskrześ: delete a pod.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [delete]
+  # Odnów siły (patch the pod template) and Odpraw (delete).
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [patch, delete]
+  # Odpraw: CronJobs too.
+  - apiGroups: [batch]
+    resources: [cronjobs]
+    verbs: [delete]
+  # Odnów ochronę: the same status patch `cmctl renew` sends.
+  - apiGroups: [cert-manager.io]
+    resources: [certificates/status]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: teamkube
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: teamkube
+subjects:
+  - kind: ServiceAccount
+    name: teamkube
+    namespace: teamkube

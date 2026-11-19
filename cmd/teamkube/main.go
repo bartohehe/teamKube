@@ -26,6 +26,7 @@ import (
 
 	"github.com/bartohehe/teamkube/internal/actions"
 	"github.com/bartohehe/teamkube/internal/audit"
+	"github.com/bartohehe/teamkube/internal/auth"
 	"github.com/bartohehe/teamkube/internal/cluster"
 	"github.com/bartohehe/teamkube/internal/config"
 	"github.com/bartohehe/teamkube/internal/live"
@@ -41,7 +42,14 @@ const (
 	rebuildInterval = 15 * time.Second
 )
 
+// version is set at build time: -ldflags "-X main.version=v1.2.3".
+var version = "dev"
+
 func main() {
+	run := run
+	if len(os.Args) > 1 && os.Args[1] == "hash-password" {
+		run = hashPassword
+	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "teamkube:", err)
 		os.Exit(1)
@@ -55,10 +63,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	authService, err := auth.New(cfg.PasswordHash, nil)
+	if err != nil {
+		return fmt.Errorf("%s: %w (a shell may have expanded the $ signs; quote the value with single quotes)", config.EnvPasswordHash, err)
+	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	// client-go logs through klog; send it to the same structured logger.
 	klog.SetSlogLogger(logger)
+	logger.Info("starting teamkube", "version", version)
 
 	restCfg, source, err := cluster.RESTConfig()
 	if err != nil {
@@ -98,7 +111,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           server.New(server.Options{Logger: logger, UI: web.Dist(), Snapshots: hub, Logs: lazy, Actions: actionService}),
+		Handler:           server.New(server.Options{Logger: logger, UI: web.Dist(), Snapshots: hub, Logs: lazy, Actions: actionService, Auth: authService}),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout on purpose: live updates and pod logs are
 		// long-lived Server-Sent Events streams.
