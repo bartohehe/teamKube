@@ -29,6 +29,8 @@ export const nouns = {
   coreGenitive: { one: 'rdzenia', few: 'rdzeni', many: 'rdzeni', other: 'rdzenia' },
   /** "Usuwa 2 zasoby" */
   resource: { one: 'zasób', few: 'zasoby', many: 'zasobów', other: 'zasobu' },
+  /** "2 kłopoty" (the phone party header) */
+  trouble: { one: 'kłopot', few: 'kłopoty', many: 'kłopotów', other: 'kłopotu' },
   /** "2 pody wymagają uwagi": the verb agrees with the number. */
   podNeedsAttention: {
     one: 'pod wymaga uwagi',
@@ -318,6 +320,9 @@ export const ui = {
       `${pod} w ${app} padł i wstaje coraz wolniej (CrashLoopBackOff). Wybierz ${app}, żeby go wskrzesić albo zajrzeć do dziennika.`,
     failed: (pod: string, app: string, reason: string) =>
       `${pod} w ${app} padł (${reason}). Wybierz ${app}, żeby go wskrzesić albo zajrzeć do dziennika.`,
+    // Phone: the buttons under the message offer the next step.
+    crashLoopShort: (pod: string, app: string) => `${pod} w ${app} padł i wstaje coraz wolniej (CrashLoopBackOff).`,
+    failedShort: (pod: string, app: string, reason: string) => `${pod} w ${app} padł (${reason}).`,
     rising: (pod: string, app: string) => `${pod} w ${app} wciąż wstaje. Jeśli to potrwa, wskrześ go.`,
     noRoom: (pod: string, app: string) => `${pod} w ${app} czeka na miejsce w obozie (Unschedulable).`,
     system: (pod: string, reason: string) => `Kłopot na Zapleczu: ${pod} (${reason}). Szczegóły w Obozie.`,

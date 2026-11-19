@@ -32,18 +32,20 @@ export function idleMessage(route: Route, snapshot: Snapshot | undefined, status
   }
 }
 
-function partyMessage(snapshot: Snapshot): string {
-  if (snapshot.apps.length === 0) return ui.idle.partyEmpty;
-
-  // Failures first, then pods that have been starting for too long.
+/** The pod that needs attention first: a failure, else one starting too long. */
+export function firstTrouble(snapshot: Snapshot): { app: App; pod: Pod } | undefined {
   const troubled: { app: App; pod: Pod }[] = [];
   for (const app of snapshot.apps) {
     for (const pod of app.pods) {
       if (pod.trouble && pod.effect) troubled.push({ app, pod });
     }
   }
-  const failed = troubled.find((t) => t.pod.effect?.severity === 'failed');
-  const first = failed ?? troubled[0];
+  return troubled.find((t) => t.pod.effect?.severity === 'failed') ?? troubled[0];
+}
+
+function partyMessage(snapshot: Snapshot): string {
+  if (snapshot.apps.length === 0) return ui.idle.partyEmpty;
+  const first = firstTrouble(snapshot);
 
   if (first?.pod.effect) {
     const { app, pod } = first;

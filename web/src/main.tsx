@@ -21,6 +21,7 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/layout.css';
 import './styles/screens.css';
+import './styles/phone.css';
 
 import { Root } from './Root';
 

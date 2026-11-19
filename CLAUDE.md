@@ -224,6 +224,17 @@ that `node_modules/@emnapi/core` is in `package-lock.json`.
   with the full conditions list and `metadata.resourceVersion` for an
   optimistic lock. The frontend waits until `notAfter` changes and the
   certificate is valid.
+- **Phone layout:** below 600 px (`app/usePhone.ts`, `matchMedia` through
+  `useSyncExternalStore`; the same width is repeated in `styles/phone.css`)
+  `App` renders a different frame: the screen window scrolls inside a
+  `100dvh` page, then the message window, then `BottomNav` (four tabs, the
+  active one in cursor yellow). No side menu and no "W drodze" panel; the
+  party header counts "kłopoty" instead. The party list becomes one link
+  per character (`PhoneMember`: portrait 44 px, name, HP, thin bar, worst
+  effect; rows with trouble highlighted). On the party screen the message
+  window offers quick actions for the first failed pod (Wskrześ, or the
+  card for pods without an owner; Dziennik opens the card) and shortens
+  its text to what happened. Logout moves to the end of the camp screen.
 - **Log (Dziennik):** `party.buildLog` merges events.k8s.io events
   (`TranslateEvent`: BackOff, image failures, Pulling, FailedScheduling,
   Unhealthy, node and certificate events, other Warnings; routine Normal
@@ -278,4 +289,4 @@ Environment: `TEAMKUBE_PASSWORD_HASH` (required), `TEAMKUBE_ADDR` (default `:808
    GHCR on `v*` tags (amd64, arm64). Not yet deployed to the real cluster.
 5. Camp, Map, Log screens. **Done** (with Odnów ochronę), tested with fake
    clients.
-6. Mobile view per `DruzynaTelefon.dc.html`.
+6. Mobile view per `DruzynaTelefon.dc.html`. **Done.**

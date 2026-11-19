@@ -156,6 +156,19 @@
   --row-name: 280px;
   --row-meta: 150px;
 
+  /* Phone (DruzynaTelefon prototype) */
+  --checker-size-phone: 24px; /* two 12 px fields */
+  --space-window-gap-phone: 16px;
+  --pad-page-phone: 18px 16px 14px;
+  --pad-window-phone: 14px 10px;
+  --pad-messages-phone: 14px 16px;
+  --pad-nav-phone: 6px;
+  --type-screen-title-phone: 600 28px/34px var(--font-pixel);
+  --type-member-name-phone: 400 20px/24px var(--font-pixel);
+  --type-message-phone: 400 16px/24px var(--font-body);
+  --bar-height-phone: 12px;
+  --member-min-height-phone: 64px;
+
   /* Rows and dialogs */
   --radius-row: 8px; /* prototype */
   --dialog-width: 540px;

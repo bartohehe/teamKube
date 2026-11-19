@@ -12,16 +12,38 @@ import { nouns, ui } from '../text/pl';
 interface PartyScreenProps {
   snapshot: Snapshot | undefined;
   now: Date;
+  /** Compact list for the phone layout. */
+  phone?: boolean;
 }
 
 /** Drużyna: every character with HP, status effects and address. */
-export function PartyScreen({ snapshot, now }: PartyScreenProps) {
+export function PartyScreen({ snapshot, now, phone }: PartyScreenProps) {
   const { records } = useActionsApi();
   if (!snapshot) return <ScreenHead title={ui.screens.party} />;
 
   // Pods replaced from the panel show "Wstaje: restart z panelu".
   const restarting = restartingPods(records);
   const trouble = snapshot.apps.reduce((sum, a) => sum + a.trouble, 0);
+
+  if (phone) {
+    return (
+      <>
+        <div className="screen__head">
+          <h1 className="screen__title">{ui.screens.party}</h1>
+          {trouble > 0 ? (
+            <span className="screen__summary screen__summary--trouble">{count(trouble, nouns.trouble)}</span>
+          ) : (
+            <span className="screen__summary">{ui.party.allHealthy}</span>
+          )}
+        </div>
+        <div className="party party--phone">
+          {snapshot.apps.map((app) => (
+            <PhoneMember key={app.id} app={withPanelRestarts(app, restarting)} />
+          ))}
+        </div>
+      </>
+    );
+  }
   const summary =
     trouble > 0
       ? `${count(snapshot.apps.length, nouns.app)}, ${count(trouble, nouns.podNeedsAttention)}`
@@ -89,5 +111,37 @@ function Member({ app, now }: { app: App; now: Date }) {
         <span className="member__address member__address--none">{ui.party.noAddress}</span>
       )}
     </div>
+  );
+}
+
+/**
+ * A character on the phone (DruzynaTelefon): the whole row is one link to
+ * the card, with portrait, name, HP and the worst effect. Rows with
+ * trouble are highlighted so they stand out while scrolling.
+ */
+function PhoneMember({ app }: { app: App }) {
+  const { ready, total } = app.hp;
+  const worst = app.effects[0];
+  const label = `${app.name}, ${ui.hero.hpText(ready, total, pluralForm(total, nouns.podGenitive))}`;
+  return (
+    <a href={heroHref(app.id)} className={app.trouble > 0 ? 'member-phone member-phone--trouble' : 'member-phone'} aria-label={label}>
+      <Portrait name={app.name} initials={app.initials} colorIndex={app.colorIndex} size="phone" />
+      <span className="member-phone__body">
+        <span className="member-phone__top">
+          <span className="member-phone__name">{app.name}</span>
+          <span className="member-phone__hp">
+            {ui.party.hp} {ready}/{total}
+          </span>
+        </span>
+        <span className="bar-thin">
+          <Bar percent={hpPercent(ready, total)} tone={hpTone(ready, total)} label={label} />
+        </span>
+        {worst && (
+          <span>
+            <EffectChip effect={worst} />
+          </span>
+        )}
+      </span>
+    </a>
   );
 }

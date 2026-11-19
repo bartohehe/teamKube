@@ -7,7 +7,7 @@ seconds: is everything working, and if not, what and where.
 
 The interface is in Polish. Single user, open source.
 
-> **Status:** milestone 5. The party screen lists every application with
+> **Status:** milestone 6, all planned milestones done. The party screen lists every application with
 > HP, status effects, level and address, and updates live. Each character
 > card shows CPU and memory (with metrics-server), the squad of pods,
 > equipment and a live pod log, and has three commands: Wskrześ (delete a
@@ -16,8 +16,8 @@ The interface is in Polish. Single user, open source.
 > the namespace; volumes and secrets stay). The panel needs a password, and
 > it ships as a container image with Kubernetes manifests. The camp (nodes,
 > disk, Zaplecze), the map (addresses, certificates, Odnów ochronę) and the
-> log (events, rollouts, panel actions) are in place; the phone layout is
-> next.
+> log (events, rollouts, panel actions) are in place, and below 600 px the panel switches to a phone layout
+> with a bottom bar.
 
 ## Requirements
 

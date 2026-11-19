@@ -1,0 +1,169 @@
+/*
+ * Phone layout (DruzynaTelefon prototype). App renders it below 600 px
+ * (app/usePhone.ts); the media query below uses the same width, because
+ * CSS media queries cannot read custom properties. Only tokens.
+ */
+
+/* The page fills the screen exactly: the screen window scrolls inside it,
+   and the message window and the bottom bar stay in view. dvh follows the
+   mobile browser's own toolbars. */
+.page--phone {
+  height: 100dvh;
+  min-height: 0;
+  padding: var(--pad-page-phone);
+  gap: var(--space-window-gap-phone);
+  background-size: var(--checker-size-phone) var(--checker-size-phone);
+}
+
+.page--phone .screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--pad-window-phone);
+  gap: var(--space-s);
+}
+
+.page--phone .screen__head {
+  padding: 0 var(--space-m) var(--space-xs);
+}
+
+.page--phone .screen__title {
+  font: var(--type-screen-title-phone);
+}
+
+.screen__summary--trouble {
+  color: var(--color-danger);
+}
+
+.page--phone .messages {
+  position: static;
+  flex: none;
+  padding: var(--pad-messages-phone);
+}
+
+.page--phone .messages__text {
+  font: var(--type-message-phone);
+}
+
+/* Bottom bar: the four screens as tabs. */
+.bottom-nav {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
+  padding: var(--pad-nav-phone);
+}
+
+.bottom-nav__tab {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font: var(--type-label);
+  text-decoration: none;
+}
+
+.bottom-nav__tab[aria-current='page'] {
+  background: var(--color-cursor);
+  color: var(--color-on-light);
+}
+
+/* Compact party rows. */
+.party--phone {
+  gap: var(--space-s);
+}
+
+.member-phone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-l);
+  min-height: var(--member-min-height-phone);
+  padding: var(--space-m);
+  border-radius: var(--radius-row);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.member-phone--trouble {
+  background: var(--color-select);
+}
+
+.member-phone__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.member-phone__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-m);
+}
+
+.member-phone__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--type-member-name-phone);
+}
+
+.member-phone__hp {
+  flex: none;
+  font: var(--type-label);
+  color: var(--color-text-muted);
+}
+
+.bar-thin .bar {
+  height: var(--bar-height-phone);
+}
+
+.camp__logout {
+  margin-top: var(--space-xl);
+}
+
+/* Screens shared with the desktop, fitted to a narrow window. */
+@media (max-width: 599.98px) {
+  .stat {
+    grid-template-columns: var(--stat-label-width) minmax(0, 1fr);
+  }
+
+  .stat__text {
+    grid-column: 2;
+  }
+
+  .hero__name {
+    font: var(--type-screen-title-phone);
+  }
+
+  .portrait--hero {
+    width: var(--portrait-list);
+    height: var(--portrait-list);
+    font: var(--portrait-type-list);
+  }
+
+  .camp__node,
+  .camp__free {
+    padding: var(--space-l);
+  }
+
+  .log-entry__time {
+    flex-basis: auto;
+    min-width: var(--space-3xl);
+  }
+
+  .log-entry {
+    flex-wrap: wrap;
+  }
+
+  .log-entry__body {
+    flex-basis: 100%;
+  }
+
+  .dialog {
+    padding: var(--space-xl);
+  }
+}

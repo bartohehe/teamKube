@@ -95,8 +95,20 @@
   z-index: 5;
   padding: var(--pad-messages);
   display: flex;
+  flex-direction: column;
+  gap: var(--space-ml);
+}
+
+.messages__row {
+  display: flex;
   align-items: flex-end;
   gap: var(--space-xl);
+}
+
+.messages__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-m);
 }
 
 .messages__text {

@@ -10,10 +10,12 @@ import { nouns, ui } from '../text/pl';
 interface CampScreenProps {
   snapshot: Snapshot | undefined;
   now: Date;
+  /** On a phone there is no side menu, so logout lives at the end of the camp. */
+  onLogout?: () => void;
 }
 
 /** Obóz: the nodes, a free slot while there is one node, and Zaplecze. */
-export function CampScreen({ snapshot, now }: CampScreenProps) {
+export function CampScreen({ snapshot, now, onLogout }: CampScreenProps) {
   if (!snapshot) return <ScreenHead title={ui.screens.camp} />;
   const { nodes, system, capabilities } = snapshot;
 
@@ -35,6 +37,12 @@ export function CampScreen({ snapshot, now }: CampScreenProps) {
         )}
       </div>
       <Backstage pods={system} now={now} />
+      {onLogout && (
+        <button type="button" className="cmd camp__logout" onClick={onLogout}>
+          <span className="cmd__title">{ui.logout.title}</span>
+          <span className="cmd__sub">{ui.logout.sub}</span>
+        </button>
+      )}
     </>
   );
 }
